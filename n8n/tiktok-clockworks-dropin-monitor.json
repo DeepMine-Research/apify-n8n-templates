@@ -1,0 +1,452 @@
+{
+  "name": "TikTok monitor: clockworks input drop-in to Sheets and Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## TikTok monitor (clockworks input drop-in)\nActor: [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper)\n\nEvery 6 hours: checks profiles, hashtags and searches for videos posted since yesterday, upserts them into Google Sheets by `video_id`, and posts new videos above a play threshold to Slack.\n\nYour clockworks/tiktok-scraper input JSON works as-is in **Settings**. Date and popularity filters (`oldestPostDateUnified`, `leastDiggs`) are free.\n\nList price as of Dec 10, 2026: $0.28 per 1,000 videos on Free, $0.19 on Business. No start fee. Check the Pricing tab for current rates.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
+        "height": 520,
+        "width": 460,
+        "color": 4
+      },
+      "id": "e5ba3498-df78-572c-bbfe-b4495bd181a1",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "2fd62fb6-31dc-571b-a262-700a8949385f",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "76fc5e04-ac96-5e1f-bcf3-13bdfb6a803c",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Paste the input JSON you already use with clockworks/tiktok-scraper here: profiles, hashtags,\n// searchQueries, resultsPerPage, profileScrapeSections, oldestPostDateUnified, leastDiggs and the\n// download flags keep their names. Because the input uses those names, every row also carries the\n// clockworks output keys (authorMeta, playCount, diggCount, webVideoUrl, createTimeISO, text).\nconst lookbackDays = 1;\nconst since = new Date(Date.now() - lookbackDays * 86400000).toISOString().slice(0, 10);\nreturn [{\n  json: {\n    maxChargeUsd: 0.5,\n    minPlaysForAlert: 50000,\n    maxAlerts: 10,\n    input: {\n      profiles: ['natgeo', 'nasa'],\n      hashtags: ['booktok'],\n      searchQueries: ['street food'],\n      resultsPerPage: 30,\n      profileScrapeSections: ['videos'],\n      oldestPostDateUnified: since,\n      shouldDownloadVideos: false,\n      shouldDownloadCovers: false,\n    },\n  },\n}];\n"
+      },
+      "id": "35a261e8-6a90-54dc-bf15-f4bcf73cb186",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/deepmine~tiktok-scraper/runs?timeout=600&memory=512&maxTotalChargeUsd={{ $json.maxChargeUsd }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "da493840-99ae-5ad9-8950-2c40d7444558",
+      "name": "Start Actor Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "f23c1e60-02d3-55a9-a635-bf1f4fc597f9",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d6f5a3c-2b1e-4f7a-9c8d-000000000001",
+              "leftValue": "={{ ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "857d0639-371a-5a05-b5cd-86f2c9433398",
+      "name": "Run Still Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "ee04f2e3-8ba3-5f45-aaaa-5bb561ff2f98",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ],
+      "webhookId": "3edbd5b0-d461-5c14-8c52-e8c23df0d3ce"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Continue only when the Apify run finished with a dataset.\n// SUCCEEDED is a full run. TIMED-OUT keeps the rows saved before the time limit, so they are still read.\nconst out = [];\nfor (const item of $input.all()) {\n  const run = item.json.data;\n  if (!run || !run.id) throw new Error('Apify did not return run details.');\n  const ok = run.status === 'SUCCEEDED' || run.status === 'TIMED-OUT';\n  if (!ok || !run.defaultDatasetId) {\n    throw new Error(`Apify run ${run.id} ended with ${run.status}. Log: https://console.apify.com/view/runs/${run.id}`);\n  }\n  out.push({ json: { runId: run.id, status: run.status, datasetId: run.defaultDatasetId } });\n}\nreturn out;\n"
+      },
+      "id": "edafb111-8522-5fd9-9ada-6bdebeddf604",
+      "name": "Check Run Finished",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?clean=true&format=json&limit=2000&fields=id,videoId,webVideoUrl,url,authorMeta,creator,createTimeISO,postedAt,playCount,plays,diggCount,likes,commentCount,comments,shareCount,shares,searchQuery,searchHashtag,input,sourceInput,country,text,caption",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "5a54962e-3778-5501-8f04-cefe83e941f7",
+      "name": "Read Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Normalize rows. Reads the clockworks keys first and this Actor's own names as a fallback,\n// so the same workflow works with either output style.\nconst settings = $('Settings').first().json;\nconst num = (...values) => {\n  for (const v of values) {\n    if (v === null || v === undefined || v === '') continue;\n    const n = Number(v);\n    if (Number.isFinite(n)) return n;\n  }\n  return null;\n};\nconst text = (v) => (typeof v === 'string' ? v : '');\nconst byId = new Map();\nfor (const item of $input.all()) {\n  const rows = item.json.body;\n  if (!Array.isArray(rows)) throw new Error('Expected an array of dataset rows from Apify.');\n  for (const r of rows) {\n    const id = String(r.id ?? r.videoId ?? '');\n    const url = text(r.webVideoUrl) || text(r.url);\n    if (!/^[0-9]{10,25}$/.test(id) || !url.startsWith('https://www.tiktok.com/')) continue;\n    const plays = num(r.playCount, r.plays);\n    const likes = num(r.diggCount, r.likes);\n    const comments = num(r.commentCount, typeof r.comments === 'number' ? r.comments : null);\n    const shares = num(r.shareCount, r.shares);\n    const hashtag = r.searchHashtag && typeof r.searchHashtag === 'object' ? r.searchHashtag.name : r.searchHashtag;\n    const source = r.searchQuery ? `search: ${r.searchQuery}` : hashtag ? `#${hashtag}` : text(r.input) || text(r.sourceInput);\n    const engagement = plays ? ((likes ?? 0) + (comments ?? 0) + (shares ?? 0)) / plays : null;\n    byId.set(id, {\n      video_id: id,\n      tiktok_url: url,\n      creator: text(r.authorMeta?.name) || text(r.creator),\n      posted_at: text(r.createTimeISO) || text(r.postedAt),\n      plays: plays ?? '',\n      likes: likes ?? '',\n      comments: comments ?? '',\n      shares: shares ?? '',\n      engagement_rate: engagement === null ? '' : Math.round(engagement * 10000) / 100,\n      country: text(r.country),\n      source,\n      caption: (text(r.text) || text(r.caption)).replace(/\\s+/g, ' ').slice(0, 300),\n      checked_at: new Date().toISOString(),\n    });\n  }\n}\nreturn [...byId.values()].map((json) => ({ json }));\n"
+      },
+      "id": "b865c4c7-7db7-5cb9-aa96-6c9e8298f5f4",
+      "name": "Transform Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "TikTok Monitor",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "video_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "1bbc1d61-ea7d-5826-9180-d0571d2b5b17",
+      "name": "Upsert Videos in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Alert once per video: new videos at or above the play threshold, newest checks only.\nconst settings = $('Settings').first().json;\nconst state = $getWorkflowStaticData('global');\nconst sent = state.sentVideoIds ?? {};\nconst keepMs = 30 * 86400000;\nconst now = Date.now();\nfor (const [id, at] of Object.entries(sent)) if (now - at > keepMs) delete sent[id];\nstate.sentVideoIds = sent;\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst fresh = $('Transform Rows').all().map((i) => i.json)\n  .filter((r) => !sent[r.video_id] && Number(r.plays) >= settings.minPlaysForAlert)\n  .sort((a, b) => Number(b.plays) - Number(a.plays));\nif (!fresh.length) return [];\nconst shown = fresh.slice(0, settings.maxAlerts);\nconst lines = shown.map((r) => `<${r.tiktok_url}|@${esc(r.creator || 'video')}> ${Number(r.plays).toLocaleString('en-US')} plays, ${r.engagement_rate}% engagement (${esc(r.source)})`);\nif (fresh.length > shown.length) lines.push(`...and ${fresh.length - shown.length} more in the sheet.`);\n// Every qualifying video is marked as sent, so the overflow is never alerted later.\nreturn [{ json: { videoIds: fresh.map((r) => r.video_id), text: `*New TikTok videos above ${settings.minPlaysForAlert.toLocaleString('en-US')} plays*\\n${lines.join('\\n')}` } }];\n"
+      },
+      "id": "dc4514d0-0cb6-5248-86fd-5637b31c6663",
+      "name": "Build Slack Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "c163ffa9-1fe7-574c-b9f8-5dd857773814",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mark alerted rows so the next run skips them.\nconst state = $getWorkflowStaticData('global');\nstate.sentVideoIds = state.sentVideoIds ?? {};\nconst now = Date.now();\nfor (const id of $('Build Slack Digest').first().json.videoIds) state.sentVideoIds[id] = now;\nreturn [{ json: { remembered: $('Build Slack Digest').first().json.videoIds.length } }];\n"
+      },
+      "id": "c642cd8e-09b4-5fce-9fa1-b4642f3cfdea",
+      "name": "Remember Sent Videos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Still Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Finished": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset": {
+      "main": [
+        [
+          {
+            "node": "Transform Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Still Active?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Run Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Videos in Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slack Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Digest": {
+      "main": [
+        [
+          {
+            "node": "Remember Sent Videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1200
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

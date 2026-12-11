@@ -1,0 +1,422 @@
+{
+  "name": "Google Maps leads with website emails to Sheets and CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Google Maps lead enrichment to CRM\nActor: [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper)\n\nEvery Monday: searches Google Maps, keeps places with a public email or phone from their own website, upserts them into a Google Sheet by `place_id`, and (optional) posts each new lead once to your CRM webhook (HubSpot, Clay, Zapier, Make or your own endpoint).\n\nYour Compass input field names work as-is. Website emails, phones, social links and place details are part of the place price, with no add-on events.\n\nList price as of Dec 10, 2026: $0.09 per 1,000 places on Free, $0.05 on Business. No start fee. Check the Pricing tab for current rates.\n\n**CRM webhook:** **Only New Leads** and **Post Lead to CRM Webhook** ship disabled. Paste your URL, then enable both nodes before the first active run, so every new lead is sent once.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Google Sheets credential and replace the `REPLACE_WITH_...` values. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
+        "height": 520,
+        "width": 460,
+        "color": 4
+      },
+      "id": "4b013d85-3042-5b40-9ae2-99a48d1a8e4a",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "58a88078-d2f3-54cb-8534-84cc4db3270f",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d7f4d330-5aad-5ab2-b523-b105837706ba",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Compass-style input: searchStringsArray, locationQuery, maxCrawledPlacesPerSearch,\n// scrapeContacts and scrapePlaceDetailPage keep their names. Website contacts and place details\n// are included in the place price.\nreturn [{\n  json: {\n    maxChargeUsd: 0.5,\n    requireEmail: false,\n    input: {\n      searchStringsArray: ['dentist', 'orthodontist'],\n      locationQuery: 'Austin, TX, USA',\n      maxCrawledPlacesPerSearch: 100,\n      scrapeContacts: true,\n      scrapePlaceDetailPage: true,\n      website: 'withWebsite',\n      skipClosedPlaces: true,\n      maxReviews: 0,\n      maxImages: 0,\n      language: 'en',\n    },\n  },\n}];\n"
+      },
+      "id": "a4a571af-d5ab-5dff-8e22-39b3e1c16526",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/deepmine~google-maps-scraper/runs?timeout=1800&memory=512&maxTotalChargeUsd={{ $json.maxChargeUsd }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "3518b719-cb4e-51c6-9634-e9ed3c0bc394",
+      "name": "Start Actor Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "2628cfcd-df1f-5e1a-84b9-c277471b10b5",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d6f5a3c-2b1e-4f7a-9c8d-000000000001",
+              "leftValue": "={{ ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "910a8cd1-5e41-576a-a104-0a2c46e562f2",
+      "name": "Run Still Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "6397afc3-f16d-512a-88c8-687054822739",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ],
+      "webhookId": "80a11ea0-b036-5ce2-82cd-82f77fd972a6"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Continue only when the Apify run finished with a dataset.\n// SUCCEEDED is a full run. TIMED-OUT keeps the rows saved before the time limit, so they are still read.\nconst out = [];\nfor (const item of $input.all()) {\n  const run = item.json.data;\n  if (!run || !run.id) throw new Error('Apify did not return run details.');\n  const ok = run.status === 'SUCCEEDED' || run.status === 'TIMED-OUT';\n  if (!ok || !run.defaultDatasetId) {\n    throw new Error(`Apify run ${run.id} ended with ${run.status}. Log: https://console.apify.com/view/runs/${run.id}`);\n  }\n  out.push({ json: { runId: run.id, status: run.status, datasetId: run.defaultDatasetId } });\n}\nreturn out;\n"
+      },
+      "id": "f4a36cc5-362d-5779-b113-e35705e5df30",
+      "name": "Check Run Finished",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?clean=true&format=json&limit=2000&fields=placeId,title,categoryName,primaryEmail,emails,allEmailsCsv,emailMxValid,phone,phoneUnformatted,website,address,city,state,countryCode,totalScore,reviewsCount,facebookUrl,instagramUrl,linkedinUrl,url,searchString,permanentlyClosed",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "eadaf73a-bb31-51ed-9ab9-9687e9ab9009",
+      "name": "Read Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One lead per place. Keeps places with an email or a phone (or email only, see Settings).\nconst settings = $('Settings').first().json;\nconst text = (v) => (typeof v === 'string' ? v.trim() : '');\nconst list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);\nconst byPlace = new Map();\nfor (const item of $input.all()) {\n  const rows = item.json.body;\n  if (!Array.isArray(rows)) throw new Error('Expected an array of dataset rows from Apify.');\n  for (const r of rows) {\n    const placeId = text(r.placeId);\n    if (!placeId || r.permanentlyClosed === true) continue;\n    const emails = list(r.emails);\n    const email = text(r.primaryEmail) || emails[0] || '';\n    const phone = text(r.phone) || text(r.phoneUnformatted);\n    if (settings.requireEmail ? !email : !email && !phone) continue;\n    byPlace.set(placeId, {\n      place_id: placeId,\n      name: text(r.title),\n      category: text(r.categoryName),\n      email,\n      all_emails: text(r.allEmailsCsv) || emails.join(', '),\n      email_mx_valid: r.emailMxValid === undefined || r.emailMxValid === null ? '' : String(r.emailMxValid),\n      phone,\n      website: text(r.website),\n      address: text(r.address),\n      city: text(r.city),\n      state: text(r.state),\n      country: text(r.countryCode),\n      rating: r.totalScore ?? '',\n      reviews: r.reviewsCount ?? '',\n      facebook: text(r.facebookUrl),\n      instagram: text(r.instagramUrl),\n      linkedin: text(r.linkedinUrl),\n      maps_url: text(r.url),\n      search: text(r.searchString),\n      found_at: new Date().toISOString(),\n    });\n  }\n}\nreturn [...byPlace.values()].map((json) => ({ json }));\n"
+      },
+      "id": "5a62c47b-1ae6-5e5d-a832-dff43d9127ef",
+      "name": "Transform Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Maps Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "place_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "3c13570f-0f1c-56f4-a9bb-7d25dcea9081",
+      "name": "Upsert Leads in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Send each place to the CRM once. Static data keeps the place IDs already sent.\nconst state = $getWorkflowStaticData('global');\nconst sent = state.sentPlaceIds ?? {};\nconst fresh = $input.all().filter((i) => !sent[i.json.place_id]);\nconst now = Date.now();\nfor (const i of fresh) sent[i.json.place_id] = now;\nstate.sentPlaceIds = sent;\nreturn fresh;\n"
+      },
+      "id": "2e872f90-899f-519a-9236-5e1b1e5e23cc",
+      "name": "Only New Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        320
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_CRM_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "e0cc8cf5-6667-5c26-ad4c-c34856a42b3b",
+      "name": "Post Lead to CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        320
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Still Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Finished": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset": {
+      "main": [
+        [
+          {
+            "node": "Transform Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Still Active?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Run Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Leads in Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Only New Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only New Leads": {
+      "main": [
+        [
+          {
+            "node": "Post Lead to CRM Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1200
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,452 @@
+{
+  "name": "Facebook competitor post monitor to Sheets and Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Facebook competitor post monitor\nActor: [deepmine/facebook-posts-scraper](https://apify.com/deepmine/facebook-posts-scraper)\n\nEvery morning: reads the last 2 days of posts from the pages you list, upserts every post into Google Sheets by `post_id`, and posts breakout posts (engagement at least 2x the page's median) to Slack once.\n\nYour apify/facebook-posts-scraper input works as-is. Set `apifyCompatible: true` in the input if your downstream steps expect that Actor's row shape. The date filter is free.\n\nList price as of Dec 10, 2026: $0.89 per 1,000 posts on Free, $0.49 on Business. No start fee. Check the Pricing tab for current rates.\n\nSome pages rate-limit reads. A run that stops early reports it in the run status and keeps the posts it saved.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
+        "height": 520,
+        "width": 460,
+        "color": 4
+      },
+      "id": "59a2b977-b22c-518f-bb7b-f1a6d2b00ea9",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "c370ad98-7ffa-548e-aff6-377e54e9a206",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3da4493e-ff48-581a-a491-250e0a46f755",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// apify/facebook-posts-scraper input names work as-is: startUrls, resultsLimit,\n// onlyPostsNewerThan, onlyPostsOlderThan, captionText. The date filter is free.\nconst lookbackDays = 2;\nconst since = new Date(Date.now() - lookbackDays * 86400000).toISOString().slice(0, 10);\nreturn [{\n  json: {\n    maxChargeUsd: 0.5,\n    breakoutMultiple: 2,\n    minEngagement: 50,\n    input: {\n      startUrls: [\n        { url: 'https://www.facebook.com/humansofnewyork' },\n        { url: 'https://www.facebook.com/bbcearth' },\n      ],\n      resultsLimit: 20,\n      onlyPostsNewerThan: since,\n      captionText: false,\n      includeComments: false,\n    },\n  },\n}];\n"
+      },
+      "id": "82b694d2-513a-5f5f-91b0-dac601246c61",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/deepmine~facebook-posts-scraper/runs?timeout=900&memory=512&maxTotalChargeUsd={{ $json.maxChargeUsd }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d876db87-4ecd-5d95-afb4-70f071d2f9c5",
+      "name": "Start Actor Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "dc96e1fa-de63-54a7-9009-11c26d7d9515",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d6f5a3c-2b1e-4f7a-9c8d-000000000001",
+              "leftValue": "={{ ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "755460e5-0afe-5cfe-93f8-43a358e781c5",
+      "name": "Run Still Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "f30f1174-f594-5632-9723-7b62eda208df",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ],
+      "webhookId": "3eb2c751-a078-59b4-bf6d-e69db780ddd3"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Continue only when the Apify run finished with a dataset.\n// SUCCEEDED is a full run. TIMED-OUT keeps the rows saved before the time limit, so they are still read.\nconst out = [];\nfor (const item of $input.all()) {\n  const run = item.json.data;\n  if (!run || !run.id) throw new Error('Apify did not return run details.');\n  const ok = run.status === 'SUCCEEDED' || run.status === 'TIMED-OUT';\n  if (!ok || !run.defaultDatasetId) {\n    throw new Error(`Apify run ${run.id} ended with ${run.status}. Log: https://console.apify.com/view/runs/${run.id}`);\n  }\n  out.push({ json: { runId: run.id, status: run.status, datasetId: run.defaultDatasetId } });\n}\nreturn out;\n"
+      },
+      "id": "ee0656fd-f733-5a5d-998d-6517f7160672",
+      "name": "Check Run Finished",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?clean=true&format=json&limit=2000&fields=postId,url,pageName,time,postType,isVideo,likes,comments,shares,viewsCount,text",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "5345fb83-8dad-5fa6-b6ed-dd486d8f9d73",
+      "name": "Read Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One row per post, plus a breakout flag: engagement at or above N times the page's median in this batch.\nconst settings = $('Settings').first().json;\nconst num = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) ? 0 : n; };\nconst text = (v) => (typeof v === 'string' ? v : '');\nconst posts = new Map();\nfor (const item of $input.all()) {\n  const rows = item.json.body;\n  if (!Array.isArray(rows)) throw new Error('Expected an array of dataset rows from Apify.');\n  for (const r of rows) {\n    const id = String(r.postId ?? '');\n    const url = text(r.url);\n    if (!id || !url.startsWith('https://')) continue;\n    const engagement = num(r.likes) + num(r.comments) + num(r.shares);\n    posts.set(id, {\n      post_id: id,\n      page: text(r.pageName),\n      post_url: url,\n      posted_at: text(r.time),\n      post_type: text(r.postType) || (r.isVideo ? 'video' : ''),\n      likes: num(r.likes),\n      comments: num(r.comments),\n      shares: num(r.shares),\n      views: r.viewsCount ?? '',\n      engagement,\n      text: text(r.text).replace(/\\s+/g, ' ').slice(0, 300),\n      checked_at: new Date().toISOString(),\n    });\n  }\n}\nconst rows = [...posts.values()];\nconst byPage = new Map();\nfor (const r of rows) byPage.set(r.page, [...(byPage.get(r.page) ?? []), r.engagement]);\nconst median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };\nreturn rows.map((r) => {\n  const base = median(byPage.get(r.page));\n  const breakout = r.engagement >= settings.minEngagement && r.engagement >= settings.breakoutMultiple * Math.max(base, 1);\n  return { json: { ...r, page_median_engagement: base, breakout } };\n});\n"
+      },
+      "id": "3952ea74-8001-506d-967f-9683d9b4bf0c",
+      "name": "Transform Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Competitor Posts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "post_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "040c29ec-668b-531a-a8b6-376874f35553",
+      "name": "Upsert Posts in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Slack digest of breakout posts not sent before.\nconst state = $getWorkflowStaticData('global');\nconst sent = state.sentPostIds ?? {};\nconst keepMs = 60 * 86400000;\nconst now = Date.now();\nfor (const [id, at] of Object.entries(sent)) if (now - at > keepMs) delete sent[id];\nstate.sentPostIds = sent;\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst fresh = $('Transform Rows').all().map((i) => i.json)\n  .filter((r) => r.breakout && !sent[r.post_id])\n  .sort((a, b) => b.engagement - a.engagement);\nif (!fresh.length) return [];\nconst lines = fresh.slice(0, 10).map((r) => `<${r.post_url}|${esc(r.page || 'Post')}> ${r.engagement.toLocaleString('en-US')} engagements (page median ${r.page_median_engagement}): ${esc(r.text.slice(0, 120))}`);\nif (fresh.length > 10) lines.push(`...and ${fresh.length - 10} more in the sheet.`);\nreturn [{ json: { postIds: fresh.map((r) => r.post_id), text: `*Competitor posts breaking out*\\n${lines.join('\\n')}` } }];\n"
+      },
+      "id": "c6830941-2ab2-510b-a277-d793243f7ffc",
+      "name": "Build Breakout Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "b408cb19-6c03-5733-93ec-448132c09bc8",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mark alerted rows so the next run skips them.\nconst state = $getWorkflowStaticData('global');\nstate.sentPostIds = state.sentPostIds ?? {};\nconst now = Date.now();\nfor (const id of $('Build Breakout Digest').first().json.postIds) state.sentPostIds[id] = now;\nreturn [{ json: { remembered: $('Build Breakout Digest').first().json.postIds.length } }];\n"
+      },
+      "id": "a08443a4-8e9c-5c94-bfd1-63fbed1e449d",
+      "name": "Remember Sent Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Still Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Finished": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset": {
+      "main": [
+        [
+          {
+            "node": "Transform Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Still Active?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Run Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Posts in Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Breakout Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Breakout Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Digest": {
+      "main": [
+        [
+          {
+            "node": "Remember Sent Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1200
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

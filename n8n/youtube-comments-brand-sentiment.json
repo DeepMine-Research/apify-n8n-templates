@@ -1,0 +1,452 @@
+{
+  "name": "YouTube comment sentiment alerts to Sheets and Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## YouTube comments brand sentiment\nActor: [deepmine/youtube-comments-scraper](https://apify.com/deepmine/youtube-comments-scraper)\n\nEvery day: reads the last 7 days of comments on the videos you list, scores each comment, upserts them into Google Sheets by `comment_id`, and alerts Slack when a video's negative share crosses your threshold or a liked negative comment appears.\n\nstreamers/youtube-comments-scraper input and field names (`cid`, `comment`, `voteCount`, `replyToCid`, `hasCreatorHeart`) keep working, and every comment has an ISO `publishedAt` date, worked out from the age YouTube shows (`publishedAtEstimated` marks it).\n\nList price as of Dec 10, 2026: $0.12 per 1,000 comments on Free, $0.06 on Business. No start fee. Check the Pricing tab for current rates.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
+        "height": 520,
+        "width": 460,
+        "color": 4
+      },
+      "id": "712ec9c2-d88f-5abd-a0ae-bf8f42d718de",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "1474c8a6-871a-57d0-8dfd-aa34feeb20a7",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6e9e0195-db22-580c-b53f-6162934a4225",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Video or Shorts links. streamers/youtube-comments-scraper names keep working\n// (startUrls, maxComments, sortCommentsBy). Comment dates come back as ISO publishedAt.\nconst lookbackDays = 7;\nconst since = new Date(Date.now() - lookbackDays * 86400000).toISOString().slice(0, 10);\nreturn [{\n  json: {\n    maxChargeUsd: 0.25,\n    brandTerms: [],\n    alertNegativeShare: 0.25,\n    alertMinLikes: 5,\n    input: {\n      startUrls: ['https://www.youtube.com/watch?v=JGwWNGJdvx8'],\n      maxComments: 200,\n      sortCommentsBy: 'NEWEST_FIRST',\n      maxRepliesPerComment: 0,\n      oldestCommentDate: since,\n    },\n  },\n}];\n"
+      },
+      "id": "4dc73338-4333-5ed6-b635-c0c74ada1d67",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/deepmine~youtube-comments-scraper/runs?timeout=900&memory=512&maxTotalChargeUsd={{ $json.maxChargeUsd }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ce07f83d-93b5-5fd9-aec7-59c5f6f495a9",
+      "name": "Start Actor Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "25fbb355-042f-56bb-9a33-c8623da95411",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d6f5a3c-2b1e-4f7a-9c8d-000000000001",
+              "leftValue": "={{ ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "abfa60f6-c5b5-5c7c-9c56-5f2652c66ce7",
+      "name": "Run Still Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "5a2530bd-fe8a-5473-9b90-4104b172fa96",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ],
+      "webhookId": "5ece6bba-1e7e-50ad-8c19-1f18850ee14e"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Continue only when the Apify run finished with a dataset.\n// SUCCEEDED is a full run. TIMED-OUT keeps the rows saved before the time limit, so they are still read.\nconst out = [];\nfor (const item of $input.all()) {\n  const run = item.json.data;\n  if (!run || !run.id) throw new Error('Apify did not return run details.');\n  const ok = run.status === 'SUCCEEDED' || run.status === 'TIMED-OUT';\n  if (!ok || !run.defaultDatasetId) {\n    throw new Error(`Apify run ${run.id} ended with ${run.status}. Log: https://console.apify.com/view/runs/${run.id}`);\n  }\n  out.push({ json: { runId: run.id, status: run.status, datasetId: run.defaultDatasetId } });\n}\nreturn out;\n"
+      },
+      "id": "e00bab8e-d6b4-53bb-ae34-247d50eee3a6",
+      "name": "Check Run Finished",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?clean=true&format=json&limit=2000&fields=cid,comment,author,voteCount,replyCount,publishedAt,videoId,title,commentUrl,hasCreatorHeart",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "3a5aaffa-d6ea-5632-8510-935c8141f8f4",
+      "name": "Read Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Score every comment with a small built-in word list (no AI key needed).\n// Swap this node for an LLM node if you want model-based sentiment.\nconst settings = $('Settings').first().json;\nconst POS = ['love', 'great', 'amazing', 'awesome', 'best', 'excellent', 'helpful', 'perfect', 'thanks', 'thank', 'recommend', 'beautiful', 'fantastic', 'brilliant', 'useful', 'works', 'favorite', 'favourite', 'incredible', 'nice'];\nconst NEG = ['hate', 'bad', 'worst', 'terrible', 'awful', 'scam', 'broken', 'refund', 'disappointed', 'disappointing', 'useless', 'waste', 'poor', 'bug', 'bugs', 'fake', 'boring', 'annoying', 'overpriced', 'expensive', 'crash', 'crashes', 'problem', 'issue', 'fail', 'failed'];\nconst NOT = new Set(['not', 'no', 'never', \"don't\", 'dont', \"isn't\", 'isnt', \"wasn't\", 'wasnt', \"doesn't\", 'doesnt']);\nconst brand = (settings.brandTerms || []).map((t) => String(t).toLowerCase()).filter(Boolean);\nfunction score(text) {\n  const words = text.toLowerCase().match(/[a-z']+/g) || [];\n  let s = 0;\n  words.forEach((w, i) => {\n    const flip = i > 0 && NOT.has(words[i - 1]) ? -1 : 1;\n    if (POS.includes(w)) s += flip;\n    if (NEG.includes(w)) s -= flip;\n  });\n  return s;\n}\nconst byId = new Map();\nfor (const item of $input.all()) {\n  const rows = item.json.body;\n  if (!Array.isArray(rows)) throw new Error('Expected an array of dataset rows from Apify.');\n  for (const r of rows) {\n    const id = String(r.cid ?? '');\n    const body = typeof r.comment === 'string' ? r.comment : '';\n    if (!id || !body) continue;\n    const s = score(body);\n    const lower = body.toLowerCase();\n    byId.set(id, {\n      comment_id: id,\n      video_id: r.videoId ?? '',\n      video_title: r.title ?? '',\n      author: r.author ?? '',\n      text: body.replace(/\\s+/g, ' ').slice(0, 500),\n      likes: Number(r.voteCount) || 0,\n      replies: Number(r.replyCount) || 0,\n      published_at: r.publishedAt ?? '',\n      comment_url: r.commentUrl ?? '',\n      sentiment: s > 0 ? 'positive' : s < 0 ? 'negative' : 'neutral',\n      sentiment_score: s,\n      mentions_brand: brand.length ? brand.some((t) => lower.includes(t)) : '',\n      creator_hearted: r.hasCreatorHeart === true,\n    });\n  }\n}\nreturn [...byId.values()].map((json) => ({ json }));\n"
+      },
+      "id": "848c4117-55fe-5d1c-b31d-a112dee9f5ee",
+      "name": "Transform Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YouTube Comments",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "comment_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "c22d5cb8-d8f3-5891-866f-84f88e30c46e",
+      "name": "Upsert Comments in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Alert when a video's negative share crosses the threshold, or a liked negative comment is new.\nconst settings = $('Settings').first().json;\nconst state = $getWorkflowStaticData('global');\nconst sent = state.sentCommentIds ?? {};\nconst keepMs = 60 * 86400000;\nconst now = Date.now();\nfor (const [id, at] of Object.entries(sent)) if (now - at > keepMs) delete sent[id];\nstate.sentCommentIds = sent;\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rows = $('Transform Rows').all().map((i) => i.json);\nconst byVideo = new Map();\nfor (const r of rows) byVideo.set(r.video_id, [...(byVideo.get(r.video_id) ?? []), r]);\nconst lines = [];\nconst ids = [];\nfor (const [videoId, list] of byVideo) {\n  const neg = list.filter((r) => r.sentiment === 'negative');\n  const share = list.length ? neg.length / list.length : 0;\n  const hot = neg.filter((r) => !sent[r.comment_id] && (r.likes >= settings.alertMinLikes || r.mentions_brand === true));\n  if (share < settings.alertNegativeShare && !hot.length) continue;\n  lines.push(`*${esc(list[0].video_title || videoId)}*: ${neg.length} of ${list.length} recent comments negative (${Math.round(share * 100)}%)`);\n  hot.sort((a, b) => b.likes - a.likes);\n  for (const r of hot.slice(0, 5)) lines.push(`  <${r.comment_url}|${r.likes} likes> ${esc(r.text.slice(0, 140))}`);\n  if (hot.length > 5) lines.push(`  ${hot.length - 5} more in the sheet.`);\n  for (const r of hot) ids.push(r.comment_id);\n}\nif (!lines.length) return [];\nreturn [{ json: { commentIds: ids, text: `*YouTube comment sentiment alert*\\n${lines.join('\\n')}` } }];\n"
+      },
+      "id": "1d654dff-12b6-50d1-aeac-79d3b9d52048",
+      "name": "Build Sentiment Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "df44f6d2-e578-57bf-9d2c-e9b0f6032184",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mark alerted rows so the next run skips them.\nconst state = $getWorkflowStaticData('global');\nstate.sentCommentIds = state.sentCommentIds ?? {};\nconst now = Date.now();\nfor (const id of $('Build Sentiment Alert').first().json.commentIds) state.sentCommentIds[id] = now;\nreturn [{ json: { remembered: $('Build Sentiment Alert').first().json.commentIds.length } }];\n"
+      },
+      "id": "7e5e7dc4-9a6d-5fce-b41f-e33ef27ff398",
+      "name": "Remember Alerted Comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Still Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Finished": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset": {
+      "main": [
+        [
+          {
+            "node": "Transform Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Still Active?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Run Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Comments in Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Sentiment Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Sentiment Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Alert": {
+      "main": [
+        [
+          {
+            "node": "Remember Alerted Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1200
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
