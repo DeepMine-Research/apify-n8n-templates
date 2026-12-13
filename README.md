@@ -8,15 +8,15 @@ Five ready-to-import n8n workflows, three Make.com blueprints and two switch gui
 
 ## What you save
 
-List prices per 1,000 results on Apify Store, checked December 10, 2026. Your Apify plan sets the tier.
+List prices per 1,000 results on Apify Store, checked December 13, 2026. Your Apify plan sets the tier.
 
 | Workflow | Actor you use today, Free / Business | Drop-in Actor, Free / Business | Lower by, Free / Business |
 |---|---|---|---:|
-| [TikTok monitor](n8n/tiktok-clockworks-dropin-monitor.json) | clockworks/tiktok-scraper: $3.70 / $1.70, plus $1.30 / $0.60 for each date or popularity filter | [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper): **$0.28 / $0.19**, filters included | **13x / 9x** before filter add-ons |
-| [Google Maps leads](n8n/google-maps-lead-enrichment-crm.json) | compass/crawler-google-places with place details and company contacts: $8.00 / $3.60 | [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper): **$0.09 / $0.05**, details and website contacts included | **89x / 72x** |
+| [TikTok monitor](n8n/tiktok-clockworks-dropin-monitor.json) | clockworks/tiktok-scraper: $3.70 / $1.70, plus $1.30 / $0.60 for each date or popularity filter | [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper): **$0.25 / $0.19**, filters included | **15x / 9x** before filter add-ons |
+| [Google Maps leads](n8n/google-maps-lead-enrichment-crm.json) | compass/crawler-google-places with place details and company contacts: $8.00 / $3.60 | [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper): **$0.07 / $0.05**, details and website contacts included | **114x / 72x** |
 | [Facebook posts monitor](n8n/facebook-posts-competitor-monitor.json) | apify/facebook-posts-scraper: $5.00 / $2.00, plus $2.00 / $0.60 for the date filter | [deepmine/facebook-posts-scraper](https://apify.com/deepmine/facebook-posts-scraper): **$0.89 / $0.49**, date filter included | **5.6x / 4.1x** before the date filter |
 | [YouTube comment sentiment](n8n/youtube-comments-brand-sentiment.json) | streamers/youtube-comments-scraper: $2.00 / $0.90 | [deepmine/youtube-comments-scraper](https://apify.com/deepmine/youtube-comments-scraper): **$0.12 / $0.06** | **16.7x / 15x** |
-| [Reddit brand alerts](n8n/reddit-brand-alert-monitor.json) | Any Reddit Actor | [deepmine/reddit-scraper](https://apify.com/deepmine/reddit-scraper): **$0.09 / $0.05**, sentiment and lead-intent labels included | Check your current bill |
+| [Reddit brand alerts](n8n/reddit-brand-alert-monitor.json) | Any Reddit Actor | [deepmine/reddit-scraper](https://apify.com/deepmine/reddit-scraper): **$0.07 / $0.05**, sentiment and lead-intent labels included | Check your current bill |
 
 None of the drop-in Actors charge a start fee. Start fees on the other Actors are left out of every number above.
 
@@ -108,7 +108,7 @@ The tests confirm each n8n workflow is valid JSON, imports inactive, holds no to
 
 **Will my downstream steps break?** Usually not. TikTok rows carry the clockworks output keys when your input uses clockworks names. Facebook rows follow the apify/facebook-posts-scraper shape when you set `apifyCompatible: true`. Google Maps rows keep the common Compass column names. Run one small test with the same input and compare the columns you read before you switch production.
 
-**What if prices change?** The numbers here are list prices checked December 10, 2026. Each Actor's Pricing tab on Apify Store has the current rates.
+**What if prices change?** The numbers here are list prices checked December 13, 2026. Each Actor's Pricing tab on Apify Store has the current rates.
 
 **Found a problem?** Open an issue in this repository.
 

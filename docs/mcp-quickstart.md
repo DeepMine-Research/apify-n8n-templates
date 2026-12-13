@@ -2,17 +2,17 @@
 
 Give Claude, Cursor or an OpenAI agent live public data from Google Maps, TikTok, Instagram, YouTube, Facebook and Reddit. One MCP URL, seven Actors, pay per result, no platform logins.
 
-Prices below are list prices per 1,000 results as of December 10, 2026. Your Apify plan sets your tier. Check each Actor's Pricing tab for current rates.
+Prices below are list prices per 1,000 results as of December 13, 2026. Your Apify plan sets your tier. Check each Actor's Pricing tab for current rates.
 
 | Platform | Actor | Best for | Free / Business per 1,000 |
 |---|---|---|---|
-| Google Maps | [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper) | Local leads with website emails, phones and socials | $0.09 / $0.05 places, contacts and details included |
-| TikTok | [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper) | Profiles, hashtags, searches and video links | $0.28 / $0.19 videos |
+| Google Maps | [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper) | Local leads with website emails, phones and socials | $0.07 / $0.05 places, contacts and details included |
+| TikTok | [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper) | Profiles, hashtags, searches and video links | $0.25 / $0.19 videos |
 | Instagram | [deepmine/instagram-scraper](https://apify.com/deepmine/instagram-scraper) | Posts, reels and comments from profiles, hashtags and links | $1.15 / $0.69 results |
-| YouTube | [deepmine/youtube-scraper](https://apify.com/deepmine/youtube-scraper) | Channels, searches, playlists, subtitles | $0.29 / $0.19 videos |
+| YouTube | [deepmine/youtube-scraper](https://apify.com/deepmine/youtube-scraper) | Channels, searches, playlists, subtitles | $0.25 / $0.19 videos |
 | YouTube comments | [deepmine/youtube-comments-scraper](https://apify.com/deepmine/youtube-comments-scraper) | Comments with reply threads and ISO dates (estimated from the age YouTube shows) | $0.12 / $0.06 comments |
 | Facebook | [deepmine/facebook-posts-scraper](https://apify.com/deepmine/facebook-posts-scraper) | Page and profile posts, keyword search, free transcripts | $0.89 / $0.49 posts |
-| Reddit | [deepmine/reddit-scraper](https://apify.com/deepmine/reddit-scraper) | Search, subreddits, users, comments, sentiment labels | $0.09 / $0.05 results |
+| Reddit | [deepmine/reddit-scraper](https://apify.com/deepmine/reddit-scraper) | Search, subreddits, users, comments, sentiment labels | $0.07 / $0.05 results |
 
 None of these Actors charge a start fee, and every date filter they offer costs nothing extra.
 
@@ -257,8 +257,8 @@ Ask for the fields you will use. Smaller reads keep the context short and the an
 
 Cost is results times the price per 1,000. Examples on the Free tier:
 
-- 50 Google Maps places with website contacts: 50 x $0.09 / 1,000 = $0.0045
-- 500 TikTok videos: 500 x $0.28 / 1,000 = $0.14
+- 50 Google Maps places with website contacts: 50 x $0.07 / 1,000 = $0.0035
+- 500 TikTok videos: 500 x $0.25 / 1,000 = $0.125
 - 1,000 YouTube comments: 1,000 x $0.12 / 1,000 = $0.12
 
 Apify bills runs to the account you sign in with. A spending cap stops the run once it is reached and keeps the rows already saved.
