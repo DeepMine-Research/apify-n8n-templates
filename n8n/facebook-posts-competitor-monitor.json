@@ -3,18 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Facebook competitor post monitor\nActor: [deepmine/facebook-posts-scraper](https://apify.com/deepmine/facebook-posts-scraper)\n\nEvery morning: reads the last 2 days of posts from the pages you list, upserts every post into Google Sheets by `post_id`, and posts breakout posts (engagement at least 2x the page's median) to Slack once.\n\nYour apify/facebook-posts-scraper input works as-is. Set `apifyCompatible: true` in the input if your downstream steps expect that Actor's row shape. The date filter is free.\n\nList price as of Dec 10, 2026: $0.89 per 1,000 posts on Free, $0.49 on Business. No start fee. Check the Pricing tab for current rates.\n\nSome pages rate-limit reads. A run that stops early reports it in the run status and keeps the posts it saved.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
-        "height": 520,
-        "width": 460,
-        "color": 4
+        "content": "## Facebook competitor post monitor with breakout alerts\n\nEvery morning, reads the last 2 days of posts from the Facebook pages you list, saves them to Google Sheets and sends breakout posts (engagement at least 2x the page's median) to Slack. It uses the [Facebook Posts Scraper](https://apify.com/deepmine/facebook-posts-scraper) Actor on Apify. The date filter costs nothing extra.\n\n### How it works\n1. **Schedule** fires every morning, or run it by hand.\n2. **Settings** starts one Apify run for your pages, posts from the last 2 days.\n3. The workflow waits for the run and reads the posts.\n4. Every post is upserted into Google Sheets by `post_id`.\n5. Posts with engagement at least `breakoutMultiple` times the page's median go to Slack once.\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit **Settings**. `maxChargeUsd` is the most one run can cost.\n3. Connect Google Sheets and Slack and replace each `REPLACE_WITH_...` value. Give the sheet a header row with the column names this workflow writes: post_id, page, post_url, posted_at, post_type, likes, comments, shares, views, engagement, text, checked_at, page_median_engagement, breakout.\n4. Run it once to test, then activate. Only-new tracking is saved on active runs, not manual tests.\n\n### Customization\n- Change pages, `breakoutMultiple`, `minEngagement` or the schedule in **Settings**.\n- Some pages limit reads; a run that stops early keeps the posts it saved.\n- Cost on Apify (Dec 11, 2026): $0.89 per 1,000 posts on Free, $0.49 on Business, no start fee.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
       },
       "id": "59a2b977-b22c-518f-bb7b-f1a6d2b00ea9",
-      "name": "Setup Notes",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -520,
-        -260
+        -700,
+        -320
       ]
     },
     {
@@ -247,7 +247,7 @@
       "typeVersion": 2,
       "position": [
         1760,
-        320
+        520
       ]
     },
     {
@@ -274,7 +274,7 @@
       "typeVersion": 2.3,
       "position": [
         1980,
-        320
+        520
       ]
     },
     {
@@ -288,8 +288,72 @@
       "typeVersion": 2,
       "position": [
         2200,
-        320
+        520
       ]
+    },
+    {
+      "id": "e0a5b0d8-78a3-f24a-434f-bcfa1fcc33c8",
+      "name": "Note: Start the Apify run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ],
+      "parameters": {
+        "content": "## 1. Start the Apify run\nSchedule or manual start. Settings holds your pages and the spend cap.",
+        "height": 440,
+        "width": 600,
+        "color": 7
+      }
+    },
+    {
+      "id": "2d294e3a-0ab6-d684-b708-27e291c1e539",
+      "name": "Note: Wait for the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Wait for the run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      }
+    },
+    {
+      "id": "cb35e503-9b64-6755-1e70-2b976916cd48",
+      "name": "Note: Save to Google Sheets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. Save to Google Sheets\nReads the posts and upserts one row per post.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "5c7245dc-853d-df43-aecf-99c96a97145a",
+      "name": "Note: Alert Slack once",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        400
+      ],
+      "parameters": {
+        "content": "## 4. Alert Slack once\nFinds breakout posts and remembers which were sent.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      }
     }
   ],
   "connections": {

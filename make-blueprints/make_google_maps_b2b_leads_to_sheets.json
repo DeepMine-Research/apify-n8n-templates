@@ -1,0 +1,146 @@
+{
+  "name": "Google Maps B2B leads with website emails to Google Sheets (deepmine/google-maps-scraper)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~google-maps-scraper/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.50&format=json&clean=true&fields=placeId,title,categoryName,primaryEmail,allEmailsCsv,emailMxValid,phone,website,address,city,state,countryCode,totalScore,reviewsCount,facebookUrl,instagramUrl,linkedinUrl,url,searchString",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"searchStringsArray\": [\n    \"dentist\",\n    \"orthodontist\"\n  ],\n  \"locationQuery\": \"Austin, TX, USA\",\n  \"maxCrawledPlacesPerSearch\": 50,\n  \"scrapeContacts\": true,\n  \"scrapePlaceDetailPage\": false,\n  \"website\": \"withWebsite\",\n  \"skipClosedPlaces\": true,\n  \"maxReviews\": 0,\n  \"maxImages\": 0,\n  \"language\": \"en\"\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run Google Maps Scraper and get places"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per place"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "filter": {
+        "name": "Has an email or a phone",
+        "conditions": [
+          [
+            {
+              "a": "{{2.primaryEmail}}",
+              "o": "exist"
+            }
+          ],
+          [
+            {
+              "a": "{{2.phone}}",
+              "o": "exist"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "from": "drive",
+        "mode": "select",
+        "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+        "sheetId": "Leads",
+        "includesHeaders": true,
+        "insertDataOption": "INSERT_ROWS",
+        "valueInputOption": "USER_ENTERED",
+        "insertUnformatted": false,
+        "values": {
+          "0": "{{2.placeId}}",
+          "1": "{{2.title}}",
+          "2": "{{2.categoryName}}",
+          "3": "{{2.primaryEmail}}",
+          "4": "{{2.allEmailsCsv}}",
+          "5": "{{2.emailMxValid}}",
+          "6": "{{2.phone}}",
+          "7": "{{2.website}}",
+          "8": "{{2.address}}",
+          "9": "{{2.city}}",
+          "10": "{{2.state}}",
+          "11": "{{2.countryCode}}",
+          "12": "{{2.totalScore}}",
+          "13": "{{2.reviewsCount}}",
+          "14": "{{2.facebookUrl}}",
+          "15": "{{2.instagramUrl}}",
+          "16": "{{2.linkedinUrl}}",
+          "17": "{{2.url}}",
+          "18": "{{2.searchString}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Add the lead to Google Sheets"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

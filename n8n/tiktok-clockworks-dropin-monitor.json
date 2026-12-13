@@ -3,18 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## TikTok monitor (clockworks input drop-in)\nActor: [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper)\n\nEvery 6 hours: checks profiles, hashtags and searches for videos posted since yesterday, upserts them into Google Sheets by `video_id`, and posts new videos above a play threshold to Slack.\n\nYour clockworks/tiktok-scraper input JSON works as-is in **Settings**. Date and popularity filters (`oldestPostDateUnified`, `leastDiggs`) are free.\n\nList price as of Dec 10, 2026: $0.28 per 1,000 videos on Free, $0.19 on Business. No start fee. Check the Pricing tab for current rates.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
-        "height": 520,
-        "width": 460,
-        "color": 4
+        "content": "## TikTok video monitor for profiles, hashtags and searches\n\nEvery 6 hours, collects TikTok videos posted since yesterday from the profiles, hashtags and searches you list, saves them to Google Sheets and sends new videos above a play count to Slack. It uses the [TikTok Scraper](https://apify.com/deepmine/tiktok-scraper) Actor on Apify. An input written for clockworks/tiktok-scraper works as-is in **Settings**.\n\n### How it works\n1. **Schedule** fires every 6 hours, or run it by hand.\n2. **Settings** starts one Apify run for your profiles, hashtags and searches, posted since yesterday.\n3. The workflow waits for the run and reads the videos.\n4. Every video is upserted into Google Sheets by `video_id`.\n5. New videos above `minPlaysForAlert` go to Slack once. Date and like filters cost nothing extra.\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit **Settings**. `maxChargeUsd` is the most one run can cost.\n3. Connect Google Sheets and Slack and replace each `REPLACE_WITH_...` value. Give the sheet a header row with the column names this workflow writes: video_id, tiktok_url, creator, posted_at, plays, likes, comments, shares, engagement_rate, country, source, caption, checked_at.\n4. Run it once to test, then activate. Only-new tracking is saved on active runs, not manual tests.\n\n### Customization\n- Change profiles, hashtags, searches, `minPlaysForAlert` or the schedule.\n- Cost on Apify (Dec 11, 2026): $0.28 per 1,000 videos on Free, $0.19 on Business, no start fee.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
       },
       "id": "e5ba3498-df78-572c-bbfe-b4495bd181a1",
-      "name": "Setup Notes",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -520,
-        -260
+        -700,
+        -320
       ]
     },
     {
@@ -247,7 +247,7 @@
       "typeVersion": 2,
       "position": [
         1760,
-        320
+        520
       ]
     },
     {
@@ -274,7 +274,7 @@
       "typeVersion": 2.3,
       "position": [
         1980,
-        320
+        520
       ]
     },
     {
@@ -288,8 +288,72 @@
       "typeVersion": 2,
       "position": [
         2200,
-        320
+        520
       ]
+    },
+    {
+      "id": "4af17f9e-6ec7-a258-9a54-7c28a755ed7a",
+      "name": "Note: Start the Apify run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ],
+      "parameters": {
+        "content": "## 1. Start the Apify run\nSchedule or manual start. Settings holds your TikTok input and the spend cap.",
+        "height": 440,
+        "width": 600,
+        "color": 7
+      }
+    },
+    {
+      "id": "39d5c548-8800-2c5a-f4b9-d57d2c850917",
+      "name": "Note: Wait for the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Wait for the run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      }
+    },
+    {
+      "id": "4753eb81-d356-a2a1-065e-271c5cf8ff2f",
+      "name": "Note: Save to Google Sheets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. Save to Google Sheets\nReads the videos and upserts one row per video.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "65da20ae-fab1-5733-53f9-78eca83a8c97",
+      "name": "Note: Alert Slack once",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        400
+      ],
+      "parameters": {
+        "content": "## 4. Alert Slack once\nPosts new videos above your play threshold and remembers them.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      }
     }
   ],
   "connections": {

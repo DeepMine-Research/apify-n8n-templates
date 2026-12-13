@@ -1,0 +1,273 @@
+{
+  "name": "Daily remote jobs feed: LinkedIn and Indeed to Airtable (deepmine/linkedin-jobs-search, deepmine/indeed-jobs)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "scope": "roundtrip",
+        "variables": [
+          {
+            "name": "keywords",
+            "value": "software engineer"
+          },
+          {
+            "name": "linkedinLocation",
+            "value": "United States"
+          },
+          {
+            "name": "indeedCountry",
+            "value": "US"
+          },
+          {
+            "name": "maxJobsPerSource",
+            "value": "50"
+          },
+          {
+            "name": "maxChargeUsdPerRun",
+            "value": "0.25"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Settings"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Both job sites"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "https://api.apify.com/v2/acts/deepmine~linkedin-jobs-search/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsdPerRun}}&format=json&clean=true&fields=jobId,title,company,location,workplaceType,employmentType,salary,postedAt,jobUrl,applyUrl,descriptionSnippet",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+                  }
+                ],
+                "qs": [],
+                "bodyType": "raw",
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "300",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "contentType": "application/json",
+                "data": "{\n  \"keywords\": \"{{1.keywords}}\",\n  \"location\": \"{{1.linkedinLocation}}\",\n  \"postedWithin\": \"past24Hours\",\n  \"workplaceTypes\": [\"Remote\"],\n  \"maxResults\": {{1.maxJobsPerSource}},\n  \"includeDetails\": true\n}",
+                "followAllRedirects": false
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": -150,
+                  "name": "Run LinkedIn Jobs and get jobs"
+                }
+              }
+            },
+            {
+              "id": 4,
+              "module": "builtin:BasicFeeder",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "array": "{{3.data}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": -150,
+                  "name": "One bundle per LinkedIn job"
+                }
+              }
+            },
+            {
+              "id": 5,
+              "module": "airtable:ActionCreateRecord",
+              "version": 3,
+              "parameters": {
+                "__IMTCONN__": null
+              },
+              "mapper": {
+                "base": "REPLACE_WITH_YOUR_AIRTABLE_BASE_ID",
+                "table": "REPLACE_WITH_YOUR_AIRTABLE_TABLE_ID",
+                "record": {
+                  "Job ID": "{{4.jobId}}",
+                  "Source": "LinkedIn",
+                  "Title": "{{4.title}}",
+                  "Company": "{{4.company}}",
+                  "Location": "{{4.location}}",
+                  "Workplace": "{{4.workplaceType}}",
+                  "Job type": "{{4.employmentType}}",
+                  "Salary": "{{4.salary}}",
+                  "Posted": "{{4.postedAt}}",
+                  "Job URL": "{{4.jobUrl}}",
+                  "Apply URL": "{{4.applyUrl}}",
+                  "Snippet": "{{4.descriptionSnippet}}"
+                },
+                "typecast": true,
+                "useColumnId": false
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": -150,
+                  "name": "Add LinkedIn job to Airtable"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "https://api.apify.com/v2/acts/deepmine~indeed-jobs/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsdPerRun}}&format=json&clean=true&fields=jobId,title,company,location,workplace,jobType,salary,postedAt,jobUrl,applyUrl,descriptionSnippet",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+                  }
+                ],
+                "qs": [],
+                "bodyType": "raw",
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "300",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "contentType": "application/json",
+                "data": "{\n  \"keywords\": [\"{{1.keywords}}\"],\n  \"country\": \"{{1.indeedCountry}}\",\n  \"workplace\": \"remote\",\n  \"postedWithin\": \"past24Hours\",\n  \"maxResults\": {{1.maxJobsPerSource}}\n}",
+                "followAllRedirects": false
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 150,
+                  "name": "Run Indeed Jobs and get jobs"
+                }
+              }
+            },
+            {
+              "id": 7,
+              "module": "builtin:BasicFeeder",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "array": "{{6.data}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 150,
+                  "name": "One bundle per Indeed job"
+                }
+              }
+            },
+            {
+              "id": 8,
+              "module": "airtable:ActionCreateRecord",
+              "version": 3,
+              "parameters": {
+                "__IMTCONN__": null
+              },
+              "mapper": {
+                "base": "REPLACE_WITH_YOUR_AIRTABLE_BASE_ID",
+                "table": "REPLACE_WITH_YOUR_AIRTABLE_TABLE_ID",
+                "record": {
+                  "Job ID": "{{7.jobId}}",
+                  "Source": "Indeed",
+                  "Title": "{{7.title}}",
+                  "Company": "{{7.company}}",
+                  "Location": "{{7.location}}",
+                  "Workplace": "{{7.workplace}}",
+                  "Job type": "{{7.jobType}}",
+                  "Salary": "{{7.salary}}",
+                  "Posted": "{{7.postedAt}}",
+                  "Job URL": "{{7.jobUrl}}",
+                  "Apply URL": "{{7.applyUrl}}",
+                  "Snippet": "{{7.descriptionSnippet}}"
+                },
+                "typecast": true,
+                "useColumnId": false
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 150,
+                  "name": "Add Indeed job to Airtable"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

@@ -3,18 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Reddit brand alert monitor\nActor: [deepmine/reddit-scraper](https://apify.com/deepmine/reddit-scraper)\n\nEvery 2 hours: searches Reddit posts and comments from the last day for your brand phrase, upserts every match into Google Sheets by `reddit_id`, and sends new matches to Slack grouped as **needs reply** (negative), **lead** (asking for a product or recommendation) or **mention**.\n\nSentiment and lead-intent labels are free options. Trudax-style input names are read too; see the Actor's input schema for the full list.\n\nList price as of Dec 10, 2026: $0.09 per 1,000 results on Free, $0.05 on Business. No start fee. Check the Pricing tab for current rates.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
-        "height": 520,
-        "width": 460,
-        "color": 4
+        "content": "## Reddit brand mention alerts with sentiment and lead labels\n\nEvery 2 hours, finds new Reddit posts and comments that mention your brand, saves them to Google Sheets and sends new ones to Slack sorted into needs reply, lead and mention. It uses the [Reddit Scraper](https://apify.com/deepmine/reddit-scraper) Actor on Apify, with no Reddit app or API approval.\n\n### How it works\n1. **Schedule** fires every 2 hours, or run it by hand.\n2. **Settings** starts two Apify runs: posts and comments from the last day that contain your phrase.\n3. The workflow waits for each run and reads its results.\n4. Every match is upserted into Google Sheets by `reddit_id`, so reruns add no duplicates.\n5. New matches go to Slack once: negative ones as needs reply, ones asking for a product as lead, the rest as mention. The labels come from the Actor at no extra charge.\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit **Settings**. `maxChargeUsd` is the most one run can cost.\n3. Connect Google Sheets and Slack and replace each `REPLACE_WITH_...` value. Give the sheet a header row: reddit_id, type, priority, community, author, headline, score, comments, sentiment, lead_intent, posted_at, url, query.\n4. Run it once to test, then activate. Only-new tracking is saved on active runs, not manual tests.\n\n### Customization\n- Change the phrase, `searchTime` or `matchMode` in **Settings**, or the schedule.\n- Swap Slack for Discord, Telegram or email.\n- Cost on Apify (Dec 11, 2026): $0.09 per 1,000 results on Free, $0.05 on Business, no start fee.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
       },
       "id": "576fa3fc-c527-51a8-bc37-4eea706b0605",
-      "name": "Setup Notes",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -520,
-        -260
+        -700,
+        -320
       ]
     },
     {
@@ -247,7 +247,7 @@
       "typeVersion": 2,
       "position": [
         1760,
-        320
+        520
       ]
     },
     {
@@ -274,7 +274,7 @@
       "typeVersion": 2.3,
       "position": [
         1980,
-        320
+        520
       ]
     },
     {
@@ -288,8 +288,72 @@
       "typeVersion": 2,
       "position": [
         2200,
-        320
+        520
       ]
+    },
+    {
+      "id": "468a59ec-5894-3588-02ef-b77d6d03682d",
+      "name": "Note: Start the Apify runs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ],
+      "parameters": {
+        "content": "## 1. Start the Apify runs\nSchedule or manual start. Settings holds your phrase and the spend cap.",
+        "height": 440,
+        "width": 600,
+        "color": 7
+      }
+    },
+    {
+      "id": "2b0d575c-4d0f-6520-a5f5-a320ecbabc36",
+      "name": "Note: Wait for each run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Wait for each run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      }
+    },
+    {
+      "id": "c4dacf85-8f30-2078-e4d3-ac2d9791f41d",
+      "name": "Note: Save to Google Sheets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. Save to Google Sheets\nReads the results and upserts one row per post or comment.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "3098e9d2-6bd3-ecff-16fd-ea3ca26d9525",
+      "name": "Note: Alert Slack once",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        400
+      ],
+      "parameters": {
+        "content": "## 4. Alert Slack once\nGroups new matches by priority and remembers what was sent.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      }
     }
   ],
   "connections": {

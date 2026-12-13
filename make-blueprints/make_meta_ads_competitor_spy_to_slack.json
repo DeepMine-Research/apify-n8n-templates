@@ -1,0 +1,125 @@
+{
+  "name": "Meta Ad Library competitor spy: new ads to Slack (deepmine/meta-ad-library)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~meta-ad-library/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.25&format=json&clean=true&fields=adArchiveId,pageName,headline,adTextSnippet,ctaText,landingUrl,adLibraryUrl,startedAt,platforms,format",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"advertisers\": [\n    \"https://www.facebook.com/nike\",\n    \"https://www.facebook.com/adidas\"\n  ],\n  \"country\": \"US\",\n  \"activeStatus\": \"active\",\n  \"sortBy\": \"recent\",\n  \"onlyNewAds\": true,\n  \"maxAdsPerQuery\": 30\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run Meta Ad Library and get only new ads"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per new ad"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:TextAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2,
+        "rowSeparator": "\n"
+      },
+      "mapper": {
+        "value": "*{{2.pageName}}*: {{2.headline}}\n{{2.adTextSnippet}}\n{{2.format}} ad, started {{2.startedAt}}, on {{join(2.platforms; \", \")}}. Button: {{2.ctaText}}\nLanding page: {{2.landingUrl}}\nAd Library: {{2.adLibraryUrl}}\n"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Build one digest"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "slack:CreateMessage",
+      "version": 4,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "channelWType": "list",
+        "channelType": "public",
+        "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+        "text": "New competitor ads from the Meta Ad Library:\n\n{{3.text}}",
+        "mrkdwn": true,
+        "parse": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Post the digest to Slack"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

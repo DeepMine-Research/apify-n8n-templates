@@ -3,18 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Google Maps lead enrichment to CRM\nActor: [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper)\n\nEvery Monday: searches Google Maps, keeps places with a public email or phone from their own website, upserts them into a Google Sheet by `place_id`, and (optional) posts each new lead once to your CRM webhook (HubSpot, Clay, Zapier, Make or your own endpoint).\n\nYour Compass input field names work as-is. Website emails, phones, social links and place details are part of the place price, with no add-on events.\n\nList price as of Dec 10, 2026: $0.09 per 1,000 places on Free, $0.05 on Business. No start fee. Check the Pricing tab for current rates.\n\n**CRM webhook:** **Only New Leads** and **Post Lead to CRM Webhook** ship disabled. Paste your URL, then enable both nodes before the first active run, so every new lead is sent once.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Google Sheets credential and replace the `REPLACE_WITH_...` values. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
-        "height": 520,
-        "width": 460,
-        "color": 4
+        "content": "## Google Maps leads with website emails to Sheets and your CRM\n\nEvery Monday, searches Google Maps, keeps places that show an email or phone on their own website, saves them to Google Sheets and can send each new lead once to your CRM. It uses the [Google Maps Scraper](https://apify.com/deepmine/google-maps-scraper) Actor on Apify. Website emails and place details are in the place price.\n\n### How it works\n1. **Schedule** fires on Mondays, or run it by hand.\n2. **Settings** starts one Apify run with your search terms, location and filters.\n3. The workflow waits for the run and reads the places.\n4. Places with a public email or phone are upserted into Google Sheets by `place_id`.\n5. Optional: each new lead is posted once to your CRM webhook (HubSpot, Clay, Zapier or Make).\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit **Settings**. `maxChargeUsd` is the most one run can cost.\n3. Connect Google Sheets and replace each `REPLACE_WITH_...` value. Give the sheet a header row: place_id, name, category, email, all_emails, email_mx_valid, phone, website, address, city, state, country, rating, reviews, facebook, instagram, linkedin, maps_url, search, found_at.\n4. Optional CRM step: paste your webhook URL, then enable its two disabled nodes.\n5. Run it once to test, then activate. Only-new tracking is saved on active runs, not manual tests.\n\n### Customization\n- Change search terms, location, `website` or `requireEmail` in **Settings**.\n- Cost on Apify (Dec 11, 2026): $0.09 per 1,000 places on Free, $0.05 on Business, no start fee.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
       },
       "id": "4b013d85-3042-5b40-9ae2-99a48d1a8e4a",
-      "name": "Setup Notes",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -520,
-        -260
+        -700,
+        -320
       ]
     },
     {
@@ -247,7 +247,7 @@
       "typeVersion": 2,
       "position": [
         1760,
-        320
+        520
       ],
       "disabled": true
     },
@@ -268,9 +268,73 @@
       "typeVersion": 4.2,
       "position": [
         1980,
-        320
+        520
       ],
       "disabled": true
+    },
+    {
+      "id": "4d278ff4-a841-3fd6-6aa9-d0293b603a9a",
+      "name": "Note: Start the Apify run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ],
+      "parameters": {
+        "content": "## 1. Start the Apify run\nSchedule or manual start. Settings holds your searches and the spend cap.",
+        "height": 440,
+        "width": 600,
+        "color": 7
+      }
+    },
+    {
+      "id": "ac31f75b-d5a8-38ce-1af2-dbd05f27ff00",
+      "name": "Note: Wait for the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Wait for the run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      }
+    },
+    {
+      "id": "4a783af9-a6d7-c347-636d-5565213c875d",
+      "name": "Note: Save leads to Google Sheets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. Save leads to Google Sheets\nKeeps places with an email or phone and upserts them by place.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "857536c9-006f-3797-7c6d-4819cedbf28d",
+      "name": "Note: Send new leads to your CRM",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        400
+      ],
+      "parameters": {
+        "content": "## 4. Send new leads to your CRM\nOptional and off by default. Each new lead is posted once.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      }
     }
   ],
   "connections": {

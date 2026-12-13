@@ -1,9 +1,9 @@
 # Apify n8n Drop-In Templates
 
-Five ready-to-import n8n workflows and two switch guides that move TikTok, Google Maps, Facebook, YouTube comments and Reddit monitoring onto `deepmine/*` Actors on Apify. Keep your Apify account, your token and the input JSON you already use. On the same Apify plan, the list price per result is **4x to 89x lower** than the Actors these workflows replace.
+Five ready-to-import n8n workflows, three Make.com blueprints and two switch guides that move TikTok, Google Maps, Facebook, YouTube comments, Reddit, Meta Ads and job feed monitoring onto `deepmine/*` Actors on Apify. Keep your Apify account, your token and the input JSON you already use. On the same Apify plan, the list price per result is **4x to 89x lower** than the Actors these workflows replace.
 
 - **30-second switch in code:** change one Actor ID. The field names of the Actor you use today keep working.
-- **5-minute setup in n8n:** import a JSON file, paste your input, pick your credentials, activate.
+- **5-minute setup in n8n or Make:** import a JSON file, paste your input, pick your credentials, activate.
 - **Safe by default:** every workflow imports inactive, holds no tokens, and caps each run's spend.
 
 ## What you save
@@ -48,6 +48,8 @@ curl -X POST "https://api.apify.com/v2/acts/deepmine~tiktok-scraper/runs?maxTota
 
 Input names that keep working, output names that carry over, and what each Actor does not do are in [docs/migrate-from-incumbents.md](docs/migrate-from-incumbents.md). It covers TikTok, Google Maps, Facebook, YouTube and Instagram.
 
+Full switch guides with same-plan price tables (Free, Starter, Scale and Business) for Google Maps, Meta Ads, LinkedIn and Indeed jobs, TikTok, Instagram, Reddit and YouTube are in [apify-drop-in-migrator/switch-guides](https://github.com/DeepMine-Research/apify-drop-in-migrator/tree/main/switch-guides).
+
 ## Set up a workflow in 5 minutes
 
 1. In n8n, open **Workflows**, choose **Import from File** and pick a file from [`n8n/`](n8n/).
@@ -56,7 +58,7 @@ Input names that keep working, output names that carry over, and what each Actor
 4. Connect your own Google Sheets credential (and Slack, on the four workflows that alert there) and replace each `REPLACE_WITH_...` value. Each sheet needs a header row with the column names the workflow writes.
 5. Click **Execute workflow** once to test, then activate it.
 
-Each file also carries these steps in a sticky note on the canvas.
+Each file also carries these steps in a yellow overview note on the canvas, with a short note over each section of the workflow.
 
 ## The five workflows
 
@@ -75,6 +77,18 @@ Each file also carries these steps in a sticky note on the canvas.
 - Runs use 512 MB, and every Apify call sets `maxTotalChargeUsd`.
 - Alerts go out once per item. Only-new tracking uses n8n workflow static data, which n8n saves on active runs, not on manual test runs.
 
+## Make.com blueprints
+
+Prefer Make? [`make-blueprints/`](make-blueprints/README.md) has three scenarios, each with a setup guide:
+
+| Blueprint | Actor | What it does | Spend cap per run |
+|---|---|---|---:|
+| [Google Maps B2B leads to Sheets](make-blueprints/make_google_maps_b2b_leads_to_sheets.json) ([setup](make-blueprints/SETUP_google_maps_b2b_leads_to_sheets.md)) | deepmine/google-maps-scraper | One Google Sheets row per business with a website and an email or a phone | $0.50 |
+| [Meta Ads competitor spy to Slack](make-blueprints/make_meta_ads_competitor_spy_to_slack.json) ([setup](make-blueprints/SETUP_meta_ads_competitor_spy_to_slack.md)) | deepmine/meta-ad-library | Daily Slack digest of new ads from the competitors you list | $0.25 |
+| [Daily remote jobs feed to Airtable](make-blueprints/make_daily_remote_jobs_feed_to_airtable.json) ([setup](make-blueprints/SETUP_daily_remote_jobs_feed_to_airtable.md)) | deepmine/linkedin-jobs-search and deepmine/indeed-jobs | Remote jobs from the last 24 hours on LinkedIn and Indeed, one Airtable record per job | $0.25 per Actor call |
+
+They use Make's standard HTTP module with your Apify API token, run at 512 MB and cap every Apify call with `maxTotalChargeUsd`. They are checked offline by the tests below but have not been import-tested in a Make account yet, so tell us in an issue if one does not import cleanly.
+
 ## Use the same Actors from an AI assistant
 
 [docs/mcp-quickstart.md](docs/mcp-quickstart.md) has one Apify MCP URL for Claude, Cursor and the OpenAI Responses API, a short instruction block for your assistant, and ready tool calls for Google Maps, TikTok, Instagram, YouTube, YouTube comments, Facebook and Reddit.
@@ -86,7 +100,7 @@ python3 -m unittest discover -s tests -v
 node scripts/check-code-nodes.mjs
 ```
 
-The tests confirm each workflow is valid JSON, imports inactive, holds no tokens or credential IDs, connects only to nodes that exist, and caps spend on every Apify call. The script compiles every Code node.
+The tests confirm each n8n workflow is valid JSON, imports inactive, holds no tokens or credential IDs, connects only to nodes that exist, and caps spend on every Apify call. For the Make blueprints they check valid JSON, unique module IDs, references only to modules that exist, no stored connections or IDs, and a spend cap on every Apify call. The script compiles every n8n Code node.
 
 ## FAQ
 

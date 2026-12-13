@@ -3,18 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## YouTube comments brand sentiment\nActor: [deepmine/youtube-comments-scraper](https://apify.com/deepmine/youtube-comments-scraper)\n\nEvery day: reads the last 7 days of comments on the videos you list, scores each comment, upserts them into Google Sheets by `comment_id`, and alerts Slack when a video's negative share crosses your threshold or a liked negative comment appears.\n\nstreamers/youtube-comments-scraper input and field names (`cid`, `comment`, `voteCount`, `replyToCid`, `hasCreatorHeart`) keep working, and every comment has an ISO `publishedAt` date, worked out from the age YouTube shows (`publishedAtEstimated` marks it).\n\nList price as of Dec 10, 2026: $0.12 per 1,000 comments on Free, $0.06 on Business. No start fee. Check the Pricing tab for current rates.\n\n**Setup (5 minutes)**\n1. Create an n8n **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit the inputs in **Settings**. `maxChargeUsd` is a hard spending cap for each run.\n3. Connect your own Slack and Google Sheets credentials and replace the `REPLACE_WITH_...` IDs. The sheet needs a header row with the column names this workflow writes.\n4. Click **Execute workflow** once to test, then activate it. Only-new tracking uses workflow static data, which n8n saves on active (production) runs, not on manual tests.\n\nNo tokens are stored in this file. Runs use 512 MB.",
-        "height": 520,
-        "width": 460,
-        "color": 4
+        "content": "## YouTube comment sentiment alerts\n\nEvery day, reads the last 7 days of comments on the videos you list, scores each one with a built-in word list (no AI key needed), saves them to Google Sheets and alerts Slack when negative comments pass your threshold. It uses the [YouTube Comments Scraper](https://apify.com/deepmine/youtube-comments-scraper) Actor on Apify.\n\n### How it works\n1. **Schedule** fires every morning, or run it by hand.\n2. **Settings** starts one Apify run for your video links, comments from the last 7 days.\n3. The workflow waits for the run and reads the comments.\n4. Each comment gets a sentiment score and is upserted into Google Sheets by `comment_id`.\n5. Slack gets an alert when a video's negative share passes `alertNegativeShare`, or a liked negative comment appears. Each comment alerts once.\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit **Settings**. `maxChargeUsd` is the most one run can cost.\n3. Connect Google Sheets and Slack and replace each `REPLACE_WITH_...` value. Give the sheet a header row with the column names this workflow writes: comment_id, video_id, video_title, author, text, likes, replies, published_at, comment_url, sentiment, sentiment_score, mentions_brand, creator_hearted.\n4. Run it once to test, then activate. Only-new tracking is saved on active runs, not manual tests.\n\n### Customization\n- Add `brandTerms`, change thresholds, video links or the schedule in **Settings**.\n- Swap the word list for an AI node if you prefer.\n- Cost on Apify (Dec 11, 2026): $0.12 per 1,000 comments on Free, $0.06 on Business, no start fee.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
       },
       "id": "712ec9c2-d88f-5abd-a0ae-bf8f42d718de",
-      "name": "Setup Notes",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -520,
-        -260
+        -700,
+        -320
       ]
     },
     {
@@ -247,7 +247,7 @@
       "typeVersion": 2,
       "position": [
         1760,
-        320
+        520
       ]
     },
     {
@@ -274,7 +274,7 @@
       "typeVersion": 2.3,
       "position": [
         1980,
-        320
+        520
       ]
     },
     {
@@ -288,8 +288,72 @@
       "typeVersion": 2,
       "position": [
         2200,
-        320
+        520
       ]
+    },
+    {
+      "id": "ca05df69-d26c-b36a-94b0-d1c8bea842e4",
+      "name": "Note: Start the Apify run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ],
+      "parameters": {
+        "content": "## 1. Start the Apify run\nSchedule or manual start. Settings holds your videos and the spend cap.",
+        "height": 440,
+        "width": 600,
+        "color": 7
+      }
+    },
+    {
+      "id": "c51eeceb-7cde-227c-2611-67381522df45",
+      "name": "Note: Wait for the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Wait for the run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      }
+    },
+    {
+      "id": "2a93cabc-fa83-8e15-7082-f7d656714abb",
+      "name": "Note: Score and save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. Score and save\nScores each comment and upserts one row per comment.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "585b9d58-728a-6530-e352-37819e5d9ba1",
+      "name": "Note: Alert Slack once",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        400
+      ],
+      "parameters": {
+        "content": "## 4. Alert Slack once\nAlerts on negative spikes and remembers which comments were sent.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      }
     }
   ],
   "connections": {

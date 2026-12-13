@@ -1,4 +1,4 @@
-"""Offline checks for the n8n workflow files and guides. Standard library only."""
+"""Offline checks for the n8n workflow files, Make blueprints and guides. Standard library only."""
 import json
 import pathlib
 import re
@@ -22,6 +22,18 @@ SECRET_PATTERNS = [
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
 ]
 APIFY_RUN_URL = re.compile(r"https://api\.apify\.com/v2/acts/([a-z0-9_-]+)~([a-z0-9-]+)/runs\?")
+BLUEPRINTS = sorted((ROOT / "make-blueprints").glob("*.json"))
+APIFY_SYNC_URL = re.compile(
+    r"^https://api\.apify\.com/v2/acts/deepmine~([a-z0-9-]+)/run-sync-get-dataset-items\?"
+)
+
+
+def make_modules(flow):
+    """Every module of a Make blueprint flow, including modules inside router routes."""
+    for module in flow:
+        yield module
+        for route in module.get("routes") or []:
+            yield from make_modules(route.get("flow") or [])
 
 
 class WorkflowTests(unittest.TestCase):
@@ -73,6 +85,61 @@ class WorkflowTests(unittest.TestCase):
                     if node["type"] in {"n8n-nodes-base.googleSheets", "n8n-nodes-base.slack"}:
                         rl = node["parameters"].get("documentId") or node["parameters"].get("channelId")
                         self.assertTrue(rl["value"].startswith("REPLACE_WITH_"), node["name"])
+
+
+class MakeBlueprintTests(unittest.TestCase):
+    def test_three_blueprints_with_guides(self):
+        self.assertEqual(len(BLUEPRINTS), 3)
+        for path in BLUEPRINTS:
+            guide = path.with_name("SETUP_" + path.stem.removeprefix("make_") + ".md")
+            with self.subTest(blueprint=path.name):
+                self.assertTrue(guide.exists(), guide.name)
+                self.assertIn(path.name, guide.read_text(encoding="utf-8"))
+
+    def test_structure(self):
+        for path in BLUEPRINTS:
+            with self.subTest(blueprint=path.name):
+                text = path.read_text(encoding="utf-8")
+                bp = json.loads(text)
+                self.assertTrue(bp.get("name"))
+                self.assertIn("metadata", bp)
+                modules = list(make_modules(bp["flow"]))
+                ids = [m["id"] for m in modules]
+                self.assertEqual(len(ids), len(set(ids)), "module ids must be unique")
+                for module in modules:
+                    self.assertRegex(module["module"], r"^[a-z0-9-]+:[A-Za-z]+$")
+                    self.assertIsInstance(module.get("version"), int)
+                    self.assertIsNone((module.get("parameters") or {}).get("__IMTCONN__"), "stored connection")
+                for ref in set(re.findall(r"\{\{(\d+)\.", text)):
+                    self.assertIn(int(ref), ids, f"reference to unknown module {ref}")
+
+    def test_every_apify_call_is_capped(self):
+        for path in BLUEPRINTS:
+            with self.subTest(blueprint=path.name):
+                bp = json.loads(path.read_text(encoding="utf-8"))
+                calls = [
+                    m for m in make_modules(bp["flow"])
+                    if m["module"] == "http:ActionSendData" and "api.apify.com" in m["mapper"]["url"]
+                ]
+                self.assertGreaterEqual(len(calls), 1)
+                for module in calls:
+                    url = module["mapper"]["url"]
+                    self.assertRegex(url, APIFY_SYNC_URL)
+                    query = parse_qs(urlparse(url).query)
+                    self.assertEqual(query.get("memory"), ["512"])
+                    self.assertIn("maxTotalChargeUsd", query)
+                    headers = {h["name"]: h["value"] for h in module["mapper"]["headers"]}
+                    self.assertEqual(headers.get("Authorization"), "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN")
+
+    def test_placeholders_not_real_ids(self):
+        for path in BLUEPRINTS:
+            bp = json.loads(path.read_text(encoding="utf-8"))
+            for module in make_modules(bp["flow"]):
+                mapper = module.get("mapper") or {}
+                for key in ("spreadsheetId", "channel", "base", "table"):
+                    if key in mapper:
+                        with self.subTest(blueprint=path.name, module=module["id"], field=key):
+                            self.assertTrue(str(mapper[key]).startswith("REPLACE_WITH_"))
 
 
 class RepositoryTextTests(unittest.TestCase):
