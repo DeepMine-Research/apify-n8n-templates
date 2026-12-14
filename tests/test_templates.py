@@ -37,8 +37,8 @@ def make_modules(flow):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_five_workflows(self):
-        self.assertEqual(len(WORKFLOWS), 5)
+    def test_thirteen_workflows(self):
+        self.assertEqual(len(WORKFLOWS), 13)
 
     def test_structure(self):
         for path in WORKFLOWS:
@@ -85,11 +85,34 @@ class WorkflowTests(unittest.TestCase):
                     if node["type"] in {"n8n-nodes-base.googleSheets", "n8n-nodes-base.slack"}:
                         rl = node["parameters"].get("documentId") or node["parameters"].get("channelId")
                         self.assertTrue(rl["value"].startswith("REPLACE_WITH_"), node["name"])
+                    if node["type"] == "n8n-nodes-base.airtable":
+                        for key in ("base", "table"):
+                            self.assertTrue(node["parameters"][key]["value"].startswith("REPLACE_WITH_"), node["name"])
+                    if node["type"] == "n8n-nodes-base.httpRequest" and "api.apify.com" not in node["parameters"]["url"]:
+                        self.assertTrue(node["parameters"]["url"].startswith("REPLACE_WITH_"), node["name"])
+                        self.assertIs(node.get("disabled"), True, f"{node['name']} must ship disabled")
+
+    def test_overview_note_layout(self):
+        for path in WORKFLOWS:
+            with self.subTest(workflow=path.name):
+                wf = json.loads(path.read_text(encoding="utf-8"))
+                notes = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.stickyNote"]
+                overview = [n for n in notes if n["parameters"].get("color") == 1]
+                self.assertEqual(len(overview), 1, "one yellow overview note")
+                text = overview[0]["parameters"]["content"]
+                self.assertIn("### How it works", text)
+                self.assertIn("### Setup", text)
+                self.assertLessEqual(len(text.split()), 300)
+                self.assertGreaterEqual(len(text.split()), 100)
+                for note in notes:
+                    if note is not overview[0]:
+                        self.assertEqual(note["parameters"].get("color"), 7)
+                        self.assertLess(len(note["parameters"]["content"].split()), 50)
 
 
 class MakeBlueprintTests(unittest.TestCase):
-    def test_three_blueprints_with_guides(self):
-        self.assertEqual(len(BLUEPRINTS), 3)
+    def test_ten_blueprints_with_guides(self):
+        self.assertEqual(len(BLUEPRINTS), 10)
         for path in BLUEPRINTS:
             guide = path.with_name("SETUP_" + path.stem.removeprefix("make_") + ".md")
             with self.subTest(blueprint=path.name):

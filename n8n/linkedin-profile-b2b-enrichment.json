@@ -1,0 +1,511 @@
+{
+  "name": "LinkedIn profile enrichment for B2B leads in Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## LinkedIn profile enrichment for B2B leads\n\nEvery Monday, reads the LinkedIn profile links in your Leads sheet and fills in each row: name, headline, job title, company, seniority, job function, location, country, followers, websites and top skills. Rows enriched in the last 30 days are skipped, so each run pays only for new or stale leads. It uses the [LinkedIn Profile Scraper](https://apify.com/deepmine/linkedin-profile-scraper) Actor on Apify, with no LinkedIn login or cookies.\n\n### How it works\n1. **Schedule** fires on Mondays at 06:00 UTC, or run it by hand.\n2. **Read Leads from Sheet** reads the **Leads** tab.\n3. **Settings** collects `linkedin_url` values that are new or older than `reEnrichAfterDays` and starts one Apify run.\n4. The workflow waits for the run and reads the profiles.\n5. Each profile is written back to its row by `linkedin_url`. An optional CRM webhook ships disabled.\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Connect Google Sheets on both sheet nodes and replace each `REPLACE_WITH_...` value. Give the **Leads** tab a header row: linkedin_url, full_name, first_name, last_name, headline, job_title, company, seniority, job_function, location, country, followers, connections, websites, top_skills, enriched_at. Paste profile links in the first column.\n3. Edit **Settings** if needed. `maxChargeUsd` is the most one run can cost.\n4. Run it once to test, then activate.\n\n### Customization\n- Cost on Apify (Dec 13, 2026): $1.49 per 1,000 profiles on Free, $0.99 on Business, no start fee. Links that are not profiles, removed profiles and repeats are not charged.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
+      },
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "f04742c3-dc69-5a0e-a66e-524b61bb74a4",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "deddd9ba-7697-581c-91f7-82731536e769",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Leads from Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        100
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Profile links come from the linkedin_url column of your Leads sheet: full links or the last\n// part of the link. Rows enriched less than reEnrichAfterDays ago are skipped.\nconst reEnrichAfterDays = 30;\nconst cutoff = Date.now() - reEnrichAfterDays * 86400000;\nconst all = $input.all().filter((i) => String(i.json.linkedin_url ?? '').trim());\nif (!all.length) {\n  throw new Error('No leads yet. Add LinkedIn profile links to the linkedin_url column of the Leads tab.');\n}\nconst urls = new Set();\nfor (const item of all) {\n  const done = Date.parse(item.json.enriched_at ?? '');\n  if (Number.isFinite(done) && done > cutoff) continue;\n  urls.add(String(item.json.linkedin_url).trim());\n}\nif (!urls.size) return [];\nreturn [{\n  json: {\n    maxChargeUsd: 0.5,\n    input: {\n      profileUrls: [...urls].slice(0, 300),\n      includeSkills: true,\n      googleLookup: true,\n    },\n  },\n}];\n"
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/deepmine~linkedin-profile-scraper/runs?timeout=600&memory=512&maxTotalChargeUsd={{ $json.maxChargeUsd }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d85ba841-6c41-5899-b6ab-370376a878ca",
+      "name": "Start Actor Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "74f53689-9a89-5599-8e88-e9185f149eb3",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d6f5a3c-2b1e-4f7a-9c8d-000000000001",
+              "leftValue": "={{ ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ad27fceb-355c-5bb8-9314-6cd488005807",
+      "name": "Run Still Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "c5b45349-f549-5c0d-9d5d-98784b3e3e80",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "webhookId": "2512c278-efc0-5258-9f38-69f5e46ce7dd"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Continue only when the Apify run finished with a dataset.\n// SUCCEEDED is a full run. TIMED-OUT keeps the rows saved before the time limit, so they are still read.\nconst out = [];\nfor (const item of $input.all()) {\n  const run = item.json.data;\n  if (!run || !run.id) throw new Error('Apify did not return run details.');\n  const ok = run.status === 'SUCCEEDED' || run.status === 'TIMED-OUT';\n  if (!ok || !run.defaultDatasetId) {\n    throw new Error(`Apify run ${run.id} ended with ${run.status}. Log: https://console.apify.com/view/runs/${run.id}`);\n  }\n  out.push({ json: { runId: run.id, status: run.status, datasetId: run.defaultDatasetId } });\n}\nreturn out;\n"
+      },
+      "id": "31227ce5-4b75-50fe-9f46-7f290f800c76",
+      "name": "Check Run Finished",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?clean=true&format=json&limit=2000&fields=query,linkedinUrl,fullName,firstName,lastName,headline,jobTitle,currentCompany,seniorityLevel,jobFunction,location,followerCount,connectionsCount,websites,skills",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "733b98f0-f7d0-5700-8e38-dc43eae4c680",
+      "name": "Read Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One row per profile, written back to the row whose linkedin_url was sent.\nconst text = (v) => (typeof v === 'string' ? v : '');\nconst today = new Date().toISOString();\nconst byUrl = new Map();\nfor (const item of $input.all()) {\n  const rows = item.json.body;\n  if (!Array.isArray(rows)) throw new Error('Expected an array of dataset rows from Apify.');\n  for (const r of rows) {\n    const key = text(r.query) || text(r.linkedinUrl);\n    if (!key) continue;\n    const loc = r.location && typeof r.location === 'object' ? r.location : {};\n    const skills = Array.isArray(r.skills) ? r.skills.map((s) => (typeof s === 'string' ? s : s && s.name)).filter(Boolean) : [];\n    byUrl.set(key, {\n      linkedin_url: key,\n      full_name: text(r.fullName),\n      first_name: text(r.firstName),\n      last_name: text(r.lastName),\n      headline: text(r.headline),\n      job_title: text(r.jobTitle),\n      company: text(r.currentCompany),\n      seniority: text(r.seniorityLevel),\n      job_function: text(r.jobFunction),\n      location: text(loc.linkedinText) || text(r.location),\n      country: text(loc.countryCode),\n      followers: r.followerCount ?? '',\n      connections: r.connectionsCount ?? '',\n      websites: Array.isArray(r.websites) ? r.websites.join(' ') : '',\n      top_skills: skills.slice(0, 10).join(', '),\n      enriched_at: today,\n    });\n  }\n}\nreturn [...byUrl.values()].map((json) => ({ json }));\n"
+      },
+      "name": "Transform Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "linkedin_url"
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "name": "Write Profiles to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1980,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Send each enriched lead to the CRM once. Static data keeps the links already sent.\nconst state = $getWorkflowStaticData('global');\nconst sent = state.sentProfiles ?? {};\nconst fresh = $input.all().filter((i) => i.json.full_name && !sent[i.json.linkedin_url]);\nconst now = Date.now();\nfor (const i of fresh) sent[i.json.linkedin_url] = now;\nstate.sentProfiles = sent;\nreturn fresh;\n"
+      },
+      "name": "Only New Enriched Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        520
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Post Lead to CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        520
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "## 1. Read leads and start the run\nReads the Leads tab and sends links that are new or stale. Settings holds the spend cap.",
+        "height": 440,
+        "width": 820,
+        "color": 7
+      },
+      "name": "Note: Read leads and start the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Wait for the run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      },
+      "name": "Note: Wait for the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Write back to the sheet\nReads the profiles and updates one row per link.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      },
+      "name": "Note: Write back to the sheet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Optional: send to your CRM\nDisabled by default. Posts each enriched lead to your webhook once.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      },
+      "name": "Note: Optional: send to your CRM",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Read Leads from Sheet": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Read Leads from Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Read Leads from Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Still Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Finished": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset": {
+      "main": [
+        [
+          {
+            "node": "Transform Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Still Active?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Run Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only New Enriched Leads": {
+      "main": [
+        [
+          {
+            "node": "Post Lead to CRM Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Rows": {
+      "main": [
+        [
+          {
+            "node": "Write Profiles to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Only New Enriched Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1200
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

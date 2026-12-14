@@ -1,0 +1,125 @@
+{
+  "name": "Instagram Reels viral tracker to Slack (deepmine/instagram-reels-search)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~instagram-reels-search/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.25&format=json&clean=true&fields=reelUrl,authorUsername,authorFollowers,plays,views,likes,comments,postedAt,keyword,audioTitle,captionSnippet",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"keywords\": [\n    \"home workout\"\n  ],\n  \"maxResultsPerKeyword\": 30,\n  \"maxAgeDays\": 7,\n  \"sortBy\": \"most_viewed\",\n  \"minPlays\": 50000,\n  \"historyStore\": \"make-reels-tracker\",\n  \"onlyNew\": true,\n  \"maxResults\": 60\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run Instagram Reels Search, new reels only"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per new reel"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:TextAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2,
+        "rowSeparator": "\n"
+      },
+      "mapper": {
+        "value": "*@{{2.authorUsername}}* ({{2.authorFollowers}} followers): {{ifempty(2.plays; 2.views)}} plays, {{2.likes}} likes, {{2.comments}} comments ({{2.keyword}})\n{{2.captionSnippet}}\nSound: {{2.audioTitle}}\n{{2.reelUrl}}\n"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Build one digest"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "slack:CreateMessage",
+      "version": 4,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "channelWType": "list",
+        "channelType": "public",
+        "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+        "text": "New breakout Instagram Reels:\n\n{{3.text}}",
+        "mrkdwn": true,
+        "parse": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Post the digest to Slack"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

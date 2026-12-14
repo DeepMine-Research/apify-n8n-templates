@@ -1,0 +1,122 @@
+{
+  "name": "YouTube videos with transcripts to Google Sheets (deepmine/youtube-scraper)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~youtube-scraper/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.25&format=json&clean=true&fields=id,title,url,channelName,viewCount,likes,commentsCount,date,durationSeconds,subtitles,subtitlesStatus,searchQuery",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"searchQueries\": [\n    \"ai agents tutorial\"\n  ],\n  \"maxResults\": 10,\n  \"dateFilter\": \"week\",\n  \"sortingOrder\": \"views\",\n  \"subtitlesMode\": \"ALWAYS_SUBTITLES\",\n  \"subtitlesFormat\": \"plaintext\",\n  \"subtitlesLanguage\": \"en\"\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run YouTube Scraper with subtitles"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per video"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "from": "drive",
+        "mode": "select",
+        "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+        "sheetId": "Videos",
+        "includesHeaders": true,
+        "insertDataOption": "INSERT_ROWS",
+        "valueInputOption": "USER_ENTERED",
+        "insertUnformatted": false,
+        "values": {
+          "0": "{{2.id}}",
+          "1": "{{2.title}}",
+          "2": "{{2.channelName}}",
+          "3": "{{2.viewCount}}",
+          "4": "{{2.likes}}",
+          "5": "{{2.commentsCount}}",
+          "6": "{{2.date}}",
+          "7": "{{2.durationSeconds}}",
+          "8": "{{2.subtitlesStatus}}",
+          "9": "{{substring(2.subtitles[1].plaintext; 0; 45000)}}",
+          "10": "{{2.url}}",
+          "11": "{{2.searchQuery}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Add the video and transcript"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

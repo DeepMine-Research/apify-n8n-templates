@@ -1,0 +1,135 @@
+{
+  "name": "Google rank tracker to Google Sheets (deepmine/google-search-scraper)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~google-search-scraper/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.25&format=json&clean=true&fields=searchQuery,countryCode,page,position,type,title,url,domain",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"queries\": [\n    \"crm software\",\n    \"email marketing software\"\n  ],\n  \"countryCode\": \"us\",\n  \"languageCode\": \"en\",\n  \"maxPagesPerQuery\": 3\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run Google Search Scraper"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per result"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "from": "drive",
+        "mode": "select",
+        "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+        "sheetId": "Rankings",
+        "includesHeaders": true,
+        "insertDataOption": "INSERT_ROWS",
+        "valueInputOption": "USER_ENTERED",
+        "insertUnformatted": false,
+        "values": {
+          "0": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+          "1": "{{2.searchQuery}}",
+          "2": "{{2.countryCode}}",
+          "3": "{{2.position}}",
+          "4": "{{2.domain}}",
+          "5": "{{2.url}}",
+          "6": "{{2.title}}",
+          "7": "{{2.page}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Add your domain's ranking"
+        }
+      },
+      "filter": {
+        "name": "Organic result for your domain",
+        "conditions": [
+          [
+            {
+              "a": "{{2.type}}",
+              "o": "text:equal",
+              "b": "organic"
+            },
+            {
+              "a": "{{2.domain}}",
+              "o": "text:contain:ci",
+              "b": "hubspot.com"
+            }
+          ]
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

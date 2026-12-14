@@ -1,0 +1,506 @@
+{
+  "name": "Meta Ad Library competitor ads to Sheets and Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Competitor ad alerts from the Meta Ad Library\n\nEvery morning, checks the Meta Ad Library for new ads from the brands you watch, saves each ad to Google Sheets and posts one Slack digest per day. It uses the [Facebook (Meta) Ads Library Scraper](https://apify.com/deepmine/meta-ad-library) Actor on Apify, with no Facebook login or Meta API app.\n\n### How it works\n1. **Schedule** fires at 07:00 UTC, or run it by hand.\n2. **Settings** starts one Apify run for your advertisers with `onlyNewAds` on, so ads earlier runs delivered are skipped and not charged.\n3. The workflow waits for the run and reads the ads.\n4. Every ad is upserted into Google Sheets by `ad_id`, with its text, button, landing page, platforms and days running.\n5. New ads go to Slack once, grouped by advertiser. Ads running 30 days or more are marked proven, a common sign of a winning creative.\n\n### Setup\n1. Create an **HTTP Bearer Auth** credential with your Apify API token (Apify Console, Settings, API and Integrations). Select it on **Start Actor Run**, **Get Run Status** and **Read Dataset**.\n2. Edit **Settings**: your advertisers (page links, page names, page IDs or Instagram profile links) and `country`. `maxChargeUsd` is the most one run can cost.\n3. Connect Google Sheets and Slack and replace each `REPLACE_WITH_...` value. Give the sheet a header row: ad_id, advertiser, headline, ad_text, button, landing_page, landing_domain, format, platforms, started_at, days_active, proven, active, ad_library_url, page_url, source.\n4. Run it once to test, then activate. Only-new tracking is saved on active runs, not manual tests.\n\n### Customization\n- Track a keyword instead: replace `advertisers` with `searchQueries: ['protein powder']`.\n- Cost on Apify (Dec 13, 2026): $0.13 per 1,000 ads on Free, $0.10 on Business, no start fee.\n\nNo tokens are stored here. Runs use 512 MB.",
+        "height": 900,
+        "width": 600,
+        "color": 1
+      },
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "f04742c3-dc69-5a0e-a66e-524b61bb74a4",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "deddd9ba-7697-581c-91f7-82731536e769",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Facebook page links, page names, page IDs, Ad Library links or Instagram profile links.\n// onlyNewAds skips ads that earlier runs with the same advertisers and filters delivered; they are not charged.\n// The first run has no history, so it brings up to maxAdsPerQuery ads per advertiser.\nreturn [{\n  json: {\n    maxChargeUsd: 0.25,\n    provenDays: 30,\n    input: {\n      advertisers: ['https://www.facebook.com/nike', 'https://www.facebook.com/adidas'],\n      country: 'US',\n      activeStatus: 'active',\n      sortBy: 'recent',\n      onlyNewAds: true,\n      maxAdsPerQuery: 30,\n    },\n  },\n}];\n"
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/deepmine~meta-ad-library/runs?timeout=600&memory=512&maxTotalChargeUsd={{ $json.maxChargeUsd }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d85ba841-6c41-5899-b6ab-370376a878ca",
+      "name": "Start Actor Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "74f53689-9a89-5599-8e88-e9185f149eb3",
+      "name": "Get Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d6f5a3c-2b1e-4f7a-9c8d-000000000001",
+              "leftValue": "={{ ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ad27fceb-355c-5bb8-9314-6cd488005807",
+      "name": "Run Still Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "c5b45349-f549-5c0d-9d5d-98784b3e3e80",
+      "name": "Wait 5 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ],
+      "webhookId": "2512c278-efc0-5258-9f38-69f5e46ce7dd"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Continue only when the Apify run finished with a dataset.\n// SUCCEEDED is a full run. TIMED-OUT keeps the rows saved before the time limit, so they are still read.\nconst out = [];\nfor (const item of $input.all()) {\n  const run = item.json.data;\n  if (!run || !run.id) throw new Error('Apify did not return run details.');\n  const ok = run.status === 'SUCCEEDED' || run.status === 'TIMED-OUT';\n  if (!ok || !run.defaultDatasetId) {\n    throw new Error(`Apify run ${run.id} ended with ${run.status}. Log: https://console.apify.com/view/runs/${run.id}`);\n  }\n  out.push({ json: { runId: run.id, status: run.status, datasetId: run.defaultDatasetId } });\n}\nreturn out;\n"
+      },
+      "id": "31227ce5-4b75-50fe-9f46-7f290f800c76",
+      "name": "Check Run Finished",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?clean=true&format=json&limit=2000&fields=adArchiveId,pageName,pageUrl,headline,adTextSnippet,ctaText,landingUrl,landingDomain,adLibraryUrl,startedAt,daysActive,platforms,format,isActive,searchInput",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "733b98f0-f7d0-5700-8e38-dc43eae4c680",
+      "name": "Read Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One row per ad, keyed by the Ad Library ID.\nconst text = (v) => (typeof v === 'string' ? v : '');\nconst provenDays = $('Settings').first().json.provenDays;\nconst byId = new Map();\nfor (const item of $input.all()) {\n  const rows = item.json.body;\n  if (!Array.isArray(rows)) throw new Error('Expected an array of dataset rows from Apify.');\n  for (const r of rows) {\n    const id = text(r.adArchiveId);\n    if (!id) continue;\n    const days = Number(r.daysActive) || 0;\n    byId.set(id, {\n      ad_id: id,\n      advertiser: text(r.pageName),\n      headline: text(r.headline).replace(/\\s+/g, ' ').slice(0, 200),\n      ad_text: text(r.adTextSnippet).replace(/\\s+/g, ' '),\n      button: text(r.ctaText),\n      landing_page: text(r.landingUrl),\n      landing_domain: text(r.landingDomain),\n      format: text(r.format),\n      platforms: Array.isArray(r.platforms) ? r.platforms.join(', ') : '',\n      started_at: text(r.startedAt),\n      days_active: days,\n      proven: days >= provenDays ? 'yes' : 'no',\n      active: r.isActive === true ? 'yes' : r.isActive === false ? 'no' : '',\n      ad_library_url: text(r.adLibraryUrl),\n      page_url: text(r.pageUrl),\n      source: text(r.searchInput),\n    });\n  }\n}\nreturn [...byId.values()].map((json) => ({ json }));\n"
+      },
+      "name": "Transform Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Competitor Ads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "ad_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "name": "Upsert Ads in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// New ads only, grouped by advertiser.\nconst state = $getWorkflowStaticData('global');\nconst sent = state.sentAdIds ?? {};\nconst keepMs = 90 * 86400000;\nconst now = Date.now();\nfor (const [id, at] of Object.entries(sent)) if (now - at > keepMs) delete sent[id];\nstate.sentAdIds = sent;\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst fresh = $('Transform Rows').all().map((i) => i.json).filter((r) => !sent[r.ad_id]);\nif (!fresh.length) return [];\nconst groups = new Map();\nfor (const r of fresh) {\n  const key = r.advertiser || 'Unknown advertiser';\n  if (!groups.has(key)) groups.set(key, []);\n  groups.get(key).push(r);\n}\nconst lines = [];\nfor (const [advertiser, ads] of groups) {\n  lines.push(`*${esc(advertiser)}* (${ads.length} new)`);\n  for (const r of ads.slice(0, 5)) {\n    const tag = r.proven === 'yes' ? ' [proven]' : '';\n    lines.push(`  <${r.ad_library_url}|${esc(r.headline || r.ad_text.slice(0, 80) || 'Ad')}>${tag} ${esc(r.format)}, ${r.days_active} days, ${esc(r.button)}`);\n  }\n  if (ads.length > 5) lines.push(`  ${ads.length - 5} more in the sheet.`);\n}\nreturn [{ json: { adIds: fresh.map((r) => r.ad_id), text: `*New competitor ads*\\n${lines.join('\\n')}` } }];\n"
+      },
+      "name": "Build Ad Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "a1706fe1-7620-5009-849a-f65a95924ca1",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mark alerted rows so the next run skips them.\nconst state = $getWorkflowStaticData('global');\nstate.sentAdIds = state.sentAdIds ?? {};\nconst now = Date.now();\nfor (const id of $('Build Ad Digest').first().json.adIds) state.sentAdIds[id] = now;\nreturn [{ json: { remembered: $('Build Ad Digest').first().json.adIds.length } }];\n"
+      },
+      "name": "Remember Sent Ads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Start the Apify run\nSchedule or manual start. Settings holds your advertisers and the spend cap.",
+        "height": 440,
+        "width": 600,
+        "color": 7
+      },
+      "name": "Note: Start the Apify run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Wait for the run\nPolls Apify until the run ends. A failed run stops here with its log link.",
+        "height": 600,
+        "width": 620,
+        "color": 7
+      },
+      "name": "Note: Wait for the run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Save to Google Sheets\nReads the ads and upserts one row per ad.",
+        "height": 420,
+        "width": 640,
+        "color": 7
+      },
+      "name": "Note: Save to Google Sheets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Post the Slack digest\nGroups new ads by advertiser and remembers what was sent.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      },
+      "name": "Note: Post the Slack digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Still Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Finished": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset": {
+      "main": [
+        [
+          {
+            "node": "Transform Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Still Active?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Run Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Ad Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Alert": {
+      "main": [
+        [
+          {
+            "node": "Remember Sent Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Ads in Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Ad Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1200
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,128 @@
+{
+  "name": "Instagram profile enrichment to Google Sheets (deepmine/instagram-profile-scraper)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~instagram-profile-scraper/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.25&format=json&clean=true&fields=username,fullName,followersCount,followsCount,postsCount,engagementRatePct,avgLikes,reelsAvgViews,postsPerWeek,followerTier,isVerified,isBusinessAccount,businessCategoryName,contactEmail,contactPhone,externalUrl,lastPostAt,profileUrl",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"usernames\": [\n    \"natgeo\",\n    \"nasa\",\n    \"levainbakery\"\n  ],\n  \"includeStats\": true,\n  \"includeReels\": true,\n  \"includeLatestPosts\": true\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run Instagram Profile Scraper"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per profile"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "from": "drive",
+        "mode": "select",
+        "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+        "sheetId": "Profiles",
+        "includesHeaders": true,
+        "insertDataOption": "INSERT_ROWS",
+        "valueInputOption": "USER_ENTERED",
+        "insertUnformatted": false,
+        "values": {
+          "0": "{{2.username}}",
+          "1": "{{2.fullName}}",
+          "2": "{{2.followersCount}}",
+          "3": "{{2.followsCount}}",
+          "4": "{{2.postsCount}}",
+          "5": "{{2.engagementRatePct}}",
+          "6": "{{2.avgLikes}}",
+          "7": "{{2.reelsAvgViews}}",
+          "8": "{{2.postsPerWeek}}",
+          "9": "{{2.followerTier}}",
+          "10": "{{2.isVerified}}",
+          "11": "{{2.isBusinessAccount}}",
+          "12": "{{2.businessCategoryName}}",
+          "13": "{{2.contactEmail}}",
+          "14": "{{2.contactPhone}}",
+          "15": "{{2.externalUrl}}",
+          "16": "{{2.lastPostAt}}",
+          "17": "{{2.profileUrl}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Add the profile"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

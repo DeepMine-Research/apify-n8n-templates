@@ -1,0 +1,144 @@
+{
+  "name": "Reddit buying-intent leads to Slack (deepmine/reddit-scraper)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/deepmine~reddit-scraper/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd=0.25&format=json&clean=true&fields=id,dataType,url,title,bodySnippet,communityName,upVotes,commentsCount,createdAt,leadIntent,sentiment,searchQuery",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "300",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\n  \"searches\": [\n    \"looking for a crm\",\n    \"crm recommendation\"\n  ],\n  \"searchType\": \"posts\",\n  \"matchMode\": \"phrase\",\n  \"searchSort\": \"new\",\n  \"searchTime\": \"day\",\n  \"maxItemsPerSource\": 50,\n  \"maxResults\": 100,\n  \"includeSentiment\": true,\n  \"includeLeadIntent\": true,\n  \"monitorMode\": true\n}",
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Run Reddit Scraper and get new posts"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "One bundle per post"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:TextAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2,
+        "rowSeparator": "\n"
+      },
+      "mapper": {
+        "value": "*{{2.communityName}}* ({{2.leadIntent}} intent, {{2.upVotes}} votes, {{2.commentsCount}} comments): {{2.title}}\n{{2.bodySnippet}}\n{{2.url}}\n"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Build one digest of leads"
+        }
+      },
+      "filter": {
+        "name": "High or medium lead intent",
+        "conditions": [
+          [
+            {
+              "a": "{{2.leadIntent}}",
+              "o": "text:equal",
+              "b": "high"
+            }
+          ],
+          [
+            {
+              "a": "{{2.leadIntent}}",
+              "o": "text:equal",
+              "b": "medium"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "module": "slack:CreateMessage",
+      "version": 4,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "channelWType": "list",
+        "channelType": "public",
+        "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+        "text": "New Reddit posts asking for a product like yours:\n\n{{3.text}}",
+        "mrkdwn": true,
+        "parse": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Post the leads to Slack"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
