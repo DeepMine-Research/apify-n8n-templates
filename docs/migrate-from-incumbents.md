@@ -12,11 +12,11 @@ All prices are Apify Store list prices per 1,000 results as of December 13, 2026
 | compass/crawler-google-places, with place details and website contacts | deepmine/google-maps-scraper | $3,600 | **$50** | $7,000 | **$70** |
 | apify/facebook-posts-scraper | deepmine/facebook-posts-scraper | $2,000 | **$490** | $4,000 | **$690** |
 | streamers/youtube-scraper | deepmine/youtube-scraper | $2,400 | **$190** | $3,000 | **$250** |
-| apify/instagram-scraper | deepmine/instagram-scraper | $1,500 | **$690** | $2,300 | **$990** |
+| apify/instagram-scraper | deepmine/instagram-scraper | $1,500 | **$90** | $2,300 | **$120** |
 
 How the "today" column is built: the primary result price times 1,000. The Google Maps row adds the place details and contacts add-ons that the switch includes for free. Optional add-ons you may also pay today are listed under each section and make the gap larger. Start fees are left out of every row.
 
-**A five-platform stack at 1M results each on Business:** $11,200 per month today, $1,610 per month after the switch.
+**A five-platform stack at 1M results each on Business:** $11,200 per month today, $1,010 per month after the switch.
 
 ## The change
 
@@ -208,9 +208,9 @@ Video transcripts (`captionText`) cost nothing extra. Comments are optional at $
 | | Free | Starter | Scale | Business |
 |---|---:|---:|---:|---:|
 | apify/instagram-scraper result price | $2,700 | $2,300 | $1,900 | $1,500 |
-| deepmine/instagram-scraper | **$1,150** | **$990** | **$850** | **$690** |
+| deepmine/instagram-scraper | **$140** | **$120** | **$100** | **$90** |
 
-Optional profile details are $0.30 per 1,000. For profile rows, [deepmine/instagram-profile-scraper](https://apify.com/deepmine/instagram-profile-scraper) is $0.59 per 1,000 on Free and $0.45 on Business. For comments, [deepmine/instagram-comments-scraper](https://apify.com/deepmine/instagram-comments-scraper) is $0.25 and $0.15.
+Profile details rows cost the same flat rate, with no add-on. For profile rows, [deepmine/instagram-profile-scraper](https://apify.com/deepmine/instagram-profile-scraper) is $0.59 per 1,000 on Free and $0.45 on Business. For comments, [deepmine/instagram-comments-scraper](https://apify.com/deepmine/instagram-comments-scraper) is $0.25 and $0.15.
 
 **Not in this Actor:** stories and mentions modes, comment replies (top-level comments only), video file downloads (rows carry video links, which expire) and an "older than" date bound.
 

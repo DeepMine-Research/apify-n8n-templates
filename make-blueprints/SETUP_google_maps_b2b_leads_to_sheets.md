@@ -53,7 +53,7 @@ Edit the **Request content** of module 1. The input uses the same names as the C
 
 ## Cost and limits
 
-- **Apify:** $0.07 per 1,000 places on Free, $0.07 on Starter, $0.06 on Scale, $0.05 on Business, no start fee (list prices, December 11, 2026). Places your filters leave out are not charged. The default run (2 terms, 50 places each) costs at most $0.009 on Free and $0.005 on Business.
+- **Apify:** $0.07 per 1,000 places on Free, $0.07 on Starter, $0.06 on Scale, $0.05 on Business, no start fee (list prices, December 11, 2026). Places your filters leave out are not charged. The default run (2 terms, 50 places each) costs at most $0.007 on Free and $0.005 on Business.
 - **Spending cap:** the URL sets `maxTotalChargeUsd=0.50`, the most one run can cost. Raise it for bigger runs.
 - **Make operations:** about 2 per run plus 1 per lead row.
 - **Duplicates:** running the same search again adds the same places again. Use it for one list per search and location, or add Make's Data store (Check existence, then Add a record, keyed by Place ID) between modules 2 and 3.

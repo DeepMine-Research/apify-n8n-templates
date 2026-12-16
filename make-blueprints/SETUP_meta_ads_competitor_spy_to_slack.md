@@ -52,7 +52,7 @@ Add **Notion, Create a Database Item** after module 2 (before the aggregator, or
 
 ## Cost and limits
 
-- **Apify:** $0.13 per 1,000 ads on Free, $0.13 on Starter, $0.11 on Scale, $0.10 on Business, no start fee (list prices, December 11, 2026). The first run (2 advertisers, 30 ads each) costs at most $0.0084 on Free; daily runs after that pay only for new ads.
+- **Apify:** $0.13 per 1,000 ads on Free, $0.13 on Starter, $0.11 on Scale, $0.10 on Business, no start fee (list prices, December 11, 2026). The first run (2 advertisers, 30 ads each) costs at most $0.0078 on Free; daily runs after that pay only for new ads.
 - **Spending cap:** the URL sets `maxTotalChargeUsd=0.25` per run.
 - **Speed:** in our recent runs, 30 ads took 8 to 17 seconds.
 - **Make operations:** about 4 per run.

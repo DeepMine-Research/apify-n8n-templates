@@ -18,7 +18,7 @@ List prices per 1,000 results on Apify Store, checked December 13, 2026. Your Ap
 | [YouTube comment sentiment](n8n/youtube-comments-brand-sentiment.json) | streamers/youtube-comments-scraper: $2.00 / $0.90 | [deepmine/youtube-comments-scraper](https://apify.com/deepmine/youtube-comments-scraper): **$0.12 / $0.06** | **16.7x / 15x** |
 | [Reddit brand alerts](n8n/reddit-brand-alert-monitor.json) and [buying-intent leads](make-blueprints/make_reddit_buying_intent_leads_to_slack.json) | trudax/reddit-scraper-lite: $1.80 / $1.00, plus Apify platform usage | [deepmine/reddit-scraper](https://apify.com/deepmine/reddit-scraper): **$0.07 / $0.05**, sentiment and lead-intent labels included | **25.7x / 20x** before usage |
 | [Meta Ads competitor alerts](n8n/meta-ads-competitor-ad-alerts.json) | apify/facebook-ads-scraper: $5.80 / $3.40 | [deepmine/meta-ad-library](https://apify.com/deepmine/meta-ad-library): **$0.13 / $0.10** | **44.6x / 34x** |
-| [LinkedIn jobs hiring feed](n8n/linkedin-jobs-hiring-feed-airtable.json) | curious_coder/linkedin-jobs-scraper: $2.00 / $1.00 | [deepmine/linkedin-jobs-search](https://apify.com/deepmine/linkedin-jobs-search): **$0.10 / $0.095**, job details included | **20x / 10.5x** |
+| [LinkedIn jobs hiring feed](n8n/linkedin-jobs-hiring-feed-airtable.json) | curious_coder/linkedin-jobs-scraper: $2.00 / $1.00 | [deepmine/linkedin-jobs-search](https://apify.com/deepmine/linkedin-jobs-search): **$0.06 / $0.049**, job details included | **33.3x / 20.4x** |
 | [YouTube transcript research](n8n/youtube-transcripts-ai-research.json) | streamers/youtube-scraper: $4.00 / $2.40, plus $1.30 / $0.60 for the date filter | [deepmine/youtube-scraper](https://apify.com/deepmine/youtube-scraper): **$0.25 / $0.19**, subtitles and date filter included | **16x / 12.6x** before the date filter |
 | [TikTok viral and creator discovery](n8n/tiktok-viral-creator-discovery.json) | clockworks/tiktok-scraper: $3.70 / $1.70, plus $1.30 / $0.60 for each date or popularity filter | [deepmine/tiktok-search-api](https://apify.com/deepmine/tiktok-search-api): **$0.24 / $0.17**, filters included | **15.4x / 10x** before filter add-ons |
 | [Instagram Reels tracker](n8n/instagram-reels-viral-keyword-tracker.json) | apify/instagram-reel-scraper: $2.60 / $1.00 | [deepmine/instagram-reels-search](https://apify.com/deepmine/instagram-reels-search): **$0.65 / $0.49** | **4x / 2x** |
@@ -37,7 +37,7 @@ None of the drop-in Actors charge a start fee. Start fees on the other Actors ar
 | apify/facebook-posts-scraper to deepmine/facebook-posts-scraper | $2,000 | **$490** | $18,120 |
 | streamers/youtube-comments-scraper to deepmine/youtube-comments-scraper | $900 | **$60** | $10,080 |
 | apify/facebook-ads-scraper to deepmine/meta-ad-library | $3,400 | **$100** | $39,600 |
-| curious_coder/linkedin-jobs-scraper to deepmine/linkedin-jobs-search | $1,000 | **$95** | $10,860 |
+| curious_coder/linkedin-jobs-scraper to deepmine/linkedin-jobs-search | $1,000 | **$49** | $11,412 |
 | streamers/youtube-scraper to deepmine/youtube-scraper | $2,400 | **$190** | $26,520 |
 
 ## Switch in 30 seconds (code you already run)

@@ -62,9 +62,10 @@ Replace module 5 and module 8 with **HTTP, Make a request** (POST, JSON body) to
 
 ## Cost and limits
 
-- **LinkedIn:** $0.10 per 1,000 jobs on Free, $0.10 Starter, $0.097 Scale, $0.095 Business, with full job details included (on in this blueprint). No start fee.
+<!-- price-sync: actor=deepmine/linkedin-jobs-search -->
+- **LinkedIn:** $0.06 per 1,000 jobs on Free, $0.055 Starter, $0.052 Scale, $0.049 Business, with full job details and company details included (job details are on in this blueprint). No start fee.
 - **Indeed:** $0.042 per 1,000 jobs on Free, $0.042 Starter, $0.037 Scale, $0.032 Business, no start fee.
-- List prices, December 13, 2026. A default daily run (50 + 50 jobs) costs at most $0.0071 on Free and $0.0064 on Business, about $0.21 and $0.19 for 30 days.
+- List prices, December 15, 2026. A default daily run (50 + 50 jobs) costs at most $0.0051 on Free and $0.0041 on Business, about $0.15 and $0.12 for 30 days.
 - **Speed:** in our recent runs, 25 LinkedIn jobs took 14 to 22 seconds and 40 Indeed jobs about 18 seconds.
 - **Make operations:** about 5 per run plus 1 per job, so up to about 105 a day at the defaults. Check your Make plan's monthly operations.
 - **Duplicates:** a job can show up on both sites, and a job posted near the daily cut-off can come back the next day. Sort or group by Job URL in Airtable, or add Make's Data store check (keyed by Job ID) before each Airtable module.

@@ -8,7 +8,7 @@ Prices below are list prices per 1,000 results as of December 13, 2026. Your Api
 |---|---|---|---|
 | Google Maps | [deepmine/google-maps-scraper](https://apify.com/deepmine/google-maps-scraper) | Local leads with website emails, phones and socials | $0.07 / $0.05 places, contacts and details included |
 | TikTok | [deepmine/tiktok-scraper](https://apify.com/deepmine/tiktok-scraper) | Profiles, hashtags, searches and video links | $0.25 / $0.19 videos |
-| Instagram | [deepmine/instagram-scraper](https://apify.com/deepmine/instagram-scraper) | Posts, reels and comments from profiles, hashtags and links | $1.15 / $0.69 results |
+| Instagram | [deepmine/instagram-scraper](https://apify.com/deepmine/instagram-scraper) | Posts, reels and comments from profiles, hashtags and links | $0.14 / $0.09 results |
 | YouTube | [deepmine/youtube-scraper](https://apify.com/deepmine/youtube-scraper) | Channels, searches, playlists, subtitles | $0.25 / $0.19 videos |
 | YouTube comments | [deepmine/youtube-comments-scraper](https://apify.com/deepmine/youtube-comments-scraper) | Comments with reply threads and ISO dates (estimated from the age YouTube shows) | $0.12 / $0.06 comments |
 | Facebook | [deepmine/facebook-posts-scraper](https://apify.com/deepmine/facebook-posts-scraper) | Page and profile posts, keyword search, free transcripts | $0.89 / $0.49 posts |
