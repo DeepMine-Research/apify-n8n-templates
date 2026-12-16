@@ -6,6 +6,30 @@ Thirteen ready-to-import n8n workflows, ten Make.com blueprints and two switch g
 - **5-minute setup in n8n or Make:** import a JSON file, paste your input, pick your credentials, activate.
 - **Safe by default:** every workflow imports inactive, holds no tokens, and caps each run's spend.
 
+**All-in prices, checked December 15, 2026** (USD per 1,000 results, no start fees):
+
+| Actor | Use it for | Free | Business |
+| --- | --- | ---: | ---: |
+| [Google Maps Scraper](https://apify.com/deepmine/google-maps-scraper) | Places with emails and phones | $0.07 | $0.05 |
+| [TikTok Scraper](https://apify.com/deepmine/tiktok-scraper) | Videos with transcripts | $0.25 | $0.19 |
+| [YouTube Scraper](https://apify.com/deepmine/youtube-scraper) | Videos with subtitles | $0.25 | $0.19 |
+| [LinkedIn Jobs Scraper](https://apify.com/deepmine/linkedin-jobs-search) | Jobs with job and company details | $0.06 | $0.049 |
+| [Meta Ad Library](https://apify.com/deepmine/meta-ad-library) | Ads with details and EU reach | $0.13 | $0.10 |
+| [Instagram Scraper](https://apify.com/deepmine/instagram-scraper) | Posts, reels and profiles | $0.14 | $0.09 |
+| [Reddit Scraper](https://apify.com/deepmine/reddit-scraper) | Posts, comments and users | $0.07 | $0.05 |
+
+For comparison, `compass/crawler-google-places` lists $4.00 on Free and $1.50 on Business per 1,000 places, and `clockworks/tiktok-scraper` lists $3.70 and $1.70 per 1,000 results.
+
+> **Running 100k+ rows a month?** Email [enterprise@preternix.com](mailto:enterprise@preternix.com) for a free 1,000-row side-by-side test and a Business plan cost projection.
+
+Try it with your `APIFY_TOKEN` set. The run stops at $0.05:
+
+```bash
+curl -s -X POST "https://api.apify.com/v2/acts/deepmine~google-maps-scraper/run-sync-get-dataset-items?maxTotalChargeUsd=0.05" \
+  -H "Authorization: Bearer $APIFY_TOKEN" -H "Content-Type: application/json" \
+  -d '{"searchStringsArray":["coffee shops"],"locationQuery":"Austin, TX","maxCrawledPlacesPerSearch":20}'
+```
+
 ## What you save
 
 List prices per 1,000 results on Apify Store, checked December 13, 2026. Your Apify plan sets the tier.
