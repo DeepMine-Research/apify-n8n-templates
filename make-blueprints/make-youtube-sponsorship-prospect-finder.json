@@ -1,0 +1,203 @@
+{
+ "name": "Save YouTube sponsorship prospects to Google Sheets and Slack",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "topics",
+      "value": "[\"budget travel\",\"home espresso\"]"
+     },
+     {
+      "name": "minSubscribers",
+      "value": "10000"
+     },
+     {
+      "name": "maxSubscribers",
+      "value": "500000"
+     },
+     {
+      "name": "cpmUsd",
+      "value": "25"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.02"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/bBwOCmr9ofaJ2Bpad/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=channelName,channelHandle,channelUrl,numberOfSubscribers,channelTotalVideos,avgViewsPerVideo,recentAvgViews,viewsPerSubscriber,uploadsLast30Days,lastUploadDaysAgo,channelCountryCode,hasBusinessEmail,emailsInDescription,websiteUrl,instagramUrl,tiktokUrl,searchQuery,sizeTier",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"searchQueries\": {{1.topics}},\n  \"maxResults\": 40,\n  \"discoveryMode\": \"both\",\n  \"minSubscribers\": {{1.minSubscribers}},\n  \"maxSubscribers\": {{1.maxSubscribers}},\n  \"activeWithinDays\": 30,\n  \"recentActivity\": true,\n  \"onlyNew\": true,\n  \"stateStoreName\": \"sponsor-prospects-make\",\n  \"country\": \"US\",\n  \"language\": \"en\"\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Find active creator channels"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per channel"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Sponsorship Prospects",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{3.channelUrl}}",
+     "1": "{{3.channelName}}",
+     "2": "{{3.searchQuery}}",
+     "3": "{{3.numberOfSubscribers}}",
+     "4": "{{3.recentAvgViews}}",
+     "5": "{{3.viewsPerSubscriber}}",
+     "6": "{{3.uploadsLast30Days}}",
+     "7": "{{join(3.emailsInDescription; \", \")}}",
+     "8": "{{3.websiteUrl}}",
+     "9": "{{3.instagramUrl}}",
+     "10": "{{round(ifempty(3.recentAvgViews; 0) / 1000 * parseNumber(1.cpmUsd))}}",
+     "11": "To contact",
+     "12": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Add the prospect to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 3,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "- {{3.channelName}}: {{3.numberOfSubscribers}} subs, {{3.recentAvgViews}} recent avg views {{3.channelUrl}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Collect one list"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "module": "slack:CreateMessage",
+   "version": 4,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "channelWType": "list",
+    "channelType": "public",
+    "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+    "text": "New YouTube sponsorship prospects:\n{{5.text}}",
+    "mrkdwn": true,
+    "parse": false
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Post the list to Slack"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

@@ -1,0 +1,166 @@
+{
+ "name": "Save TikTok creators with public emails to Google Sheets",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "niches",
+      "value": "[\"skincare routine\",\"clean beauty\"]"
+     },
+     {
+      "name": "minFollowers",
+      "value": "10000"
+     },
+     {
+      "name": "maxFollowers",
+      "value": "250000"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.04"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/GlKmuAbl1HmOFPmT1/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=username,name,profileUrl,followers,likes,videos,verified,email,hasEmail,bioLinkUrl,bioSnippet,isSeller,isCommerceAccount,language,keyword",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"keywords\": {{1.niches}},\n  \"minFollowers\": {{1.minFollowers}},\n  \"maxFollowers\": {{1.maxFollowers}},\n  \"maxUsersPerKeyword\": 50,\n  \"creatorDetails\": true\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Find creators with their bio details"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per creator"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "TikTok Creators",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{3.email}}",
+     "1": "{{3.username}}",
+     "2": "{{3.name}}",
+     "3": "{{3.followers}}",
+     "4": "{{3.videos}}",
+     "5": "{{3.likes}}",
+     "6": "{{3.isSeller}}",
+     "7": "{{3.bioLinkUrl}}",
+     "8": "{{3.keyword}}",
+     "9": "{{3.profileUrl}}",
+     "10": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Add the creator to Google Sheets"
+    }
+   },
+   "filter": {
+    "name": "Has an email",
+    "conditions": [
+     [
+      {
+       "a": "{{3.email}}",
+       "o": "exist"
+      }
+     ]
+    ]
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

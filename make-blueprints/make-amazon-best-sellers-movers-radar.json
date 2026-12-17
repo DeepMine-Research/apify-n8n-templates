@@ -1,0 +1,206 @@
+{
+ "name": "Alert Slack when an Amazon product gains rank",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "lists",
+      "value": "[\"https://www.amazon.com/Best-Sellers-Kitchen-Dining/zgbs/kitchen/\",\"https://www.amazon.com/gp/movers-and-shakers/kitchen/\"]"
+     },
+     {
+      "name": "minRankGainPct",
+      "value": "50"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.05"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/troH5gsbBOwCgUVL3/run-sync-get-dataset-items?timeout=280&memory=256&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=asin,title,url,position,price,stars,reviewsCount,salesRank,previousSalesRank,salesRankChangePercent,listName,listType,thumbnailImage",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"categoryUrls\": {{1.lists}},\n  \"maxItemsPerStartUrl\": 50,\n  \"depthOfCrawl\": 1\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Read the best seller lists"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per ranked product"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "BSR Daily",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+     "1": "{{3.listName}}",
+     "2": "{{3.position}}",
+     "3": "{{3.asin}}",
+     "4": "{{substring(3.title; 0; 150)}}",
+     "5": "{{3.price}}",
+     "6": "{{3.stars}}",
+     "7": "{{3.reviewsCount}}",
+     "8": "{{3.salesRank}}",
+     "9": "{{3.previousSalesRank}}",
+     "10": "{{3.salesRankChangePercent}}",
+     "11": "{{3.url}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Add the rank to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 3,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "- #{{3.position}} {{substring(3.title; 0; 80)}} ({{3.salesRankChangePercent}}%) {{3.url}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Collect the big movers"
+    }
+   },
+   "filter": {
+    "name": "Rank gain above threshold",
+    "conditions": [
+     [
+      {
+       "a": "{{ifempty(3.salesRankChangePercent; 0)}}",
+       "b": "{{1.minRankGainPct}}",
+       "o": "number:greater"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": 6,
+   "module": "slack:CreateMessage",
+   "version": 4,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "channelWType": "list",
+    "channelType": "public",
+    "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+    "text": "Amazon movers today:\n{{5.text}}",
+    "mrkdwn": true,
+    "parse": false
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Post the movers to Slack"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

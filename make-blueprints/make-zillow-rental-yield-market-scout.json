@@ -1,0 +1,256 @@
+{
+ "name": "Compare Zillow asking prices and estimated rental yields",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "zips",
+      "value": "[\"78704\",\"78745\"]"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.09"
+     },
+     {
+      "name": "rentMaxChargeUsd",
+      "value": "0.1"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/E06NkVlxCqCIGPp7M/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=zpid,address,zipcode,priceUsd,beds,baths,livingArea,pricePerSqft,rentZestimate,zestimate,hoaFee,annualTax,daysOnZillow,homeType,propertyUrl",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"locations\": {{1.zips}},\n  \"listingType\": \"forSale\",\n  \"maxResults\": 40,\n  \"homeTypes\": [\"house\", \"townhouse\", \"condo\"],\n  \"includeDetails\": false\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Read homes for sale"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/2zvwsJodLzyLejGUi/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.rentMaxChargeUsd}}&format=json&clean=true&fields=zpid,zipcode,priceUsd,minRent,beds,isBuilding,propertyUrl",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"locations\": {{1.zips}},\n  \"maxResults\": 40,\n  \"maxProperties\": 80,\n  \"homeTypes\": [\"house\", \"townhouse\", \"condo\", \"apartment\"],\n  \"includeDetails\": false\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "Read rentals"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "One bundle per home for sale"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Yield Scout",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{4.zpid}}",
+     "1": "{{4.address}}",
+     "2": "{{4.zipcode}}",
+     "3": "{{4.priceUsd}}",
+     "4": "{{4.beds}}",
+     "5": "{{4.livingArea}}",
+     "6": "{{4.rentZestimate}}",
+     "7": "{{median(map(3.data; \"priceUsd\"; \"zipcode\"; 4.zipcode))}}",
+     "8": "{{round(4.rentZestimate * 1200 / 4.priceUsd * 100) / 100}}",
+     "9": "{{4.daysOnZillow}}",
+     "10": "{{4.propertyUrl}}",
+     "11": "{{formatDate(now; \"YYYY-MM-DD\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Add the home to Google Sheets"
+    }
+   },
+   "filter": {
+    "name": "Has a rent estimate",
+    "conditions": [
+     [
+      {
+       "a": "{{4.rentZestimate}}",
+       "o": "exist"
+      },
+      {
+       "a": "{{4.priceUsd}}",
+       "b": "0",
+       "o": "number:greater"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": 6,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 4,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "<li><a href=\"{{4.propertyUrl}}\">{{4.address}}</a>: ${{4.priceUsd}}, rent estimate ${{4.rentZestimate}}, gross yield {{round(4.rentZestimate * 1200 / 4.priceUsd * 100) / 100}}%</li>"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Collect the homes"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "module": "email:ActionSendEmail",
+   "version": 7,
+   "parameters": {
+    "account": null
+   },
+   "mapper": {
+    "to": [
+     "REPLACE_WITH_REPORT_EMAIL"
+    ],
+    "subject": "Rental yield scout",
+    "contentType": "html",
+    "html": "<ul>{{6.text}}</ul>",
+    "attachments": [],
+    "cc": [],
+    "bcc": []
+   },
+   "metadata": {
+    "designer": {
+     "x": 1800,
+     "y": 0,
+     "name": "Email the list"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

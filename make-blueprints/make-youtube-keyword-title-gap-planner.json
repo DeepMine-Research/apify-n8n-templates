@@ -1,0 +1,218 @@
+{
+ "name": "Draft YouTube title ideas by keyword and email the results",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "keywords",
+      "value": "n8n tutorial|ai automation agency"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.02"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{split(1.keywords; \"|\")}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "One bundle per keyword"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/fwF3wowuT7DZ3vHyr/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=position,title,url,viewCount,likes,commentsCount,date,durationSeconds,keywords,hashtags,channelName,numberOfSubscribers,searchQuery",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"searchQueries\": [\"{{2.value}}\"],\n  \"type\": \"video\",\n  \"maxResults\": 20,\n  \"sortBy\": \"relevance\",\n  \"fullDetails\": true,\n  \"country\": \"US\",\n  \"language\": \"en\"\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "Search YouTube for the keyword"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "openai-gpt-3:CreateCompletion",
+   "version": 1,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "select": "chat",
+    "model": "gpt-4.1-mini",
+    "max_tokens": "700",
+    "temperature": "0.3",
+    "n_completions": "1",
+    "response_format": "text",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You are a YouTube SEO strategist. From the videos that rank for a keyword, write: one line on what they miss, then five title ideas under 60 characters, then ten tags separated by commas, then three opening hooks. Do not copy existing titles."
+     },
+     {
+      "role": "user",
+      "content": "Keyword: {{2.value}}\nTop videos (title | views):\n{{join(map(3.data; \"title\"); \" | \")}}\nViews: {{join(map(3.data; \"viewCount\"); \", \")}}"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Write the brief with OpenAI"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Keyword Briefs",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+     "1": "{{2.value}}",
+     "2": "{{length(3.data)}}",
+     "3": "{{ifempty(4.result; 4.choices[1].message.content)}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Add the brief to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 2,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "<h3>{{2.value}}</h3><pre>{{ifempty(4.result; 4.choices[1].message.content)}}</pre>"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Collect all briefs"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "module": "email:ActionSendEmail",
+   "version": 7,
+   "parameters": {
+    "account": null
+   },
+   "mapper": {
+    "to": [
+     "REPLACE_WITH_REPORT_EMAIL"
+    ],
+    "subject": "YouTube keyword briefs for this week",
+    "contentType": "html",
+    "html": "{{6.text}}",
+    "attachments": [],
+    "cc": [],
+    "bcc": []
+   },
+   "metadata": {
+    "designer": {
+     "x": 1800,
+     "y": 0,
+     "name": "Email the briefs"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

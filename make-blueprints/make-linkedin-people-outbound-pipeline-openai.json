@@ -1,0 +1,192 @@
+{
+ "name": "Draft introductions for LinkedIn prospects in Google Sheets",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "title",
+      "value": "Head of Marketing"
+     },
+     {
+      "name": "location",
+      "value": "Austin"
+     },
+     {
+      "name": "keywords",
+      "value": "SaaS"
+     },
+     {
+      "name": "yourOffer",
+      "value": "Acme Analytics helps marketing teams report on pipeline without spreadsheets"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.05"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/JTeKBhfN3dd73nXpC/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=profileUrl,fullName,firstName,lastName,headline,jobTitle,currentCompany,location,seniorityLevel,jobFunction,searchSnippet",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"title\": \"{{1.title}}\",\n  \"location\": \"{{1.location}}\",\n  \"keywords\": \"{{1.keywords}}\",\n  \"maxResults\": 50,\n  \"enrichProfiles\": false,\n  \"strictLocation\": true,\n  \"titleScope\": \"currentRole\"\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Find people with the role"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per person"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "openai-gpt-3:CreateCompletion",
+   "version": 1,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "select": "chat",
+    "model": "gpt-4.1-mini",
+    "max_tokens": "120",
+    "temperature": "0.3",
+    "n_completions": "1",
+    "response_format": "text",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You write the first line of a B2B cold email. Write one opener under 25 words that refers only to the person's title, company or headline. Never invent facts. Reply with the opener only."
+     },
+     {
+      "role": "user",
+      "content": "Sender: {{1.yourOffer}}\nPerson: {{3.fullName}}, {{3.jobTitle}} at {{3.currentCompany}}\nHeadline: {{3.headline}}"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Write the opener with OpenAI"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Outbound",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{3.profileUrl}}",
+     "1": "{{3.fullName}}",
+     "2": "{{3.firstName}}",
+     "3": "{{3.lastName}}",
+     "4": "{{3.jobTitle}}",
+     "5": "{{3.headline}}",
+     "6": "{{3.currentCompany}}",
+     "7": "{{3.location}}",
+     "8": "{{ifempty(4.result; 4.choices[1].message.content)}}",
+     "9": "New",
+     "10": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Add the person to Google Sheets"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}
