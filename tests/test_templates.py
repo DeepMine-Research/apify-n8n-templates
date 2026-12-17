@@ -23,9 +23,22 @@ SECRET_PATTERNS = [
 ]
 APIFY_RUN_URL = re.compile(r"https://api\.apify\.com/v2/acts/([a-z0-9_-]+)~([a-z0-9-]+)/runs\?")
 BLUEPRINTS = sorted((ROOT / "make-blueprints").glob("*.json"))
+# The original ten blueprints are named make_<slug>.json and each has a SETUP guide.
+LEGACY_BLUEPRINTS = sorted((ROOT / "make-blueprints").glob("make_*.json"))
+# The twenty demand workflow blueprints are named make-<slug>.json and carry their setup notes inside.
+WORKFLOW_BLUEPRINTS = sorted((ROOT / "make-blueprints").glob("make-*.json"))
 APIFY_SYNC_URL = re.compile(
     r"^https://api\.apify\.com/v2/acts/deepmine~([a-z0-9-]+)/run-sync-get-dataset-items\?"
 )
+# Workflow blueprints call Actors by their permanent 17 character Actor ID.
+APIFY_SYNC_ID_URL = re.compile(
+    r"^https://api\.apify\.com/v2/acts/([A-Za-z0-9]{17})/run-sync-get-dataset-items\?"
+)
+# Calls run at 512 MB unless the Actor's own default memory is lower. Pinned exactly.
+ACTOR_DEFAULT_MEMORY = {
+    "troH5gsbBOwCgUVL3": "256",  # amazon-best-sellers-rank-tracker
+    "QQMSqIzLJWP8T4pgr": "256",  # airbnb-reviews-scraper
+}
 
 
 def make_modules(flow):
@@ -111,9 +124,13 @@ class WorkflowTests(unittest.TestCase):
 
 
 class MakeBlueprintTests(unittest.TestCase):
+    def test_thirty_blueprints(self):
+        self.assertEqual(len(LEGACY_BLUEPRINTS), 10)
+        self.assertEqual(len(WORKFLOW_BLUEPRINTS), 20)
+        self.assertEqual(len(BLUEPRINTS), 30)
+
     def test_ten_blueprints_with_guides(self):
-        self.assertEqual(len(BLUEPRINTS), 10)
-        for path in BLUEPRINTS:
+        for path in LEGACY_BLUEPRINTS:
             guide = path.with_name("SETUP_" + path.stem.removeprefix("make_") + ".md")
             with self.subTest(blueprint=path.name):
                 self.assertTrue(guide.exists(), guide.name)
@@ -147,9 +164,14 @@ class MakeBlueprintTests(unittest.TestCase):
                 self.assertGreaterEqual(len(calls), 1)
                 for module in calls:
                     url = module["mapper"]["url"]
-                    self.assertRegex(url, APIFY_SYNC_URL)
+                    if path in LEGACY_BLUEPRINTS:
+                        self.assertRegex(url, APIFY_SYNC_URL)
+                        memory = "512"
+                    else:
+                        self.assertRegex(url, APIFY_SYNC_ID_URL)
+                        memory = ACTOR_DEFAULT_MEMORY.get(APIFY_SYNC_ID_URL.match(url).group(1), "512")
                     query = parse_qs(urlparse(url).query)
-                    self.assertEqual(query.get("memory"), ["512"])
+                    self.assertEqual(query.get("memory"), [memory])
                     self.assertIn("maxTotalChargeUsd", query)
                     headers = {h["name"]: h["value"] for h in module["mapper"]["headers"]}
                     self.assertEqual(headers.get("Authorization"), "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN")
