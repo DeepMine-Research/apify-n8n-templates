@@ -1,0 +1,205 @@
+{
+ "name": "Verify Google Maps business emails across cities",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "searches",
+      "value": "[\"dentist in Austin, TX\",\"dentist in Denver, CO\",\"dentist in Raleigh, NC\"]"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.02"
+     },
+     {
+      "name": "verifyMaxChargeUsd",
+      "value": "0.06"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/tCSAxbHnQ5BBxJOFK/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=placeId,title,categoryName,address,city,state,website,domain,phone,primaryEmail,totalScore,reviewsCount,url,searchString",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"searchStringsArray\": {{1.searches}},\n  \"maxCrawledPlacesPerSearch\": 40,\n  \"scrapeContacts\": true,\n  \"onlyWithEmail\": true,\n  \"skipClosedPlaces\": true,\n  \"language\": \"en\"\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Search Google Maps in every city"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/57gcWiWYADBqIFIja/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.verifyMaxChargeUsd}}&format=json&clean=true&fields=email,normalizedEmail,status,score,reason,isRoleAccount,isDisposable,isCatchAll,isFreeProvider",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"rawText\": \"{{join(map(2.data; \"primaryEmail\"); \" \")}}\",\n  \"inputFormat\": \"text\",\n  \"checkSmtp\": false\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "Verify every email"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{3.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "One bundle per checked email"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Maps Leads",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{4.email}}",
+     "1": "{{4.status}}",
+     "2": "{{4.score}}",
+     "3": "{{4.isRoleAccount}}",
+     "4": "{{first(map(2.data; \"title\"; \"primaryEmail\"; 4.email))}}",
+     "5": "{{first(map(2.data; \"phone\"; \"primaryEmail\"; 4.email))}}",
+     "6": "{{first(map(2.data; \"website\"; \"primaryEmail\"; 4.email))}}",
+     "7": "{{first(map(2.data; \"city\"; \"primaryEmail\"; 4.email))}}",
+     "8": "{{first(map(2.data; \"url\"; \"primaryEmail\"; 4.email))}}",
+     "9": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Add the lead to Google Sheets"
+    }
+   },
+   "filter": {
+    "name": "Valid only",
+    "conditions": [
+     [
+      {
+       "a": "{{4.status}}",
+       "b": "valid",
+       "o": "text:equal"
+      }
+     ]
+    ]
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

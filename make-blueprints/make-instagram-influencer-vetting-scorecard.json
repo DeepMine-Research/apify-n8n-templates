@@ -1,0 +1,189 @@
+{
+ "name": "Compare Instagram engagement and reach in Google Sheets",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "creators",
+      "value": "[\"humansofny\",\"levainbakery\",\"natgeo\"]"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.04"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/1KZWzXLQKCUEM7zyC/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=username,fullName,profileUrl,followersCount,followsCount,postsCount,engagementRate,avgLikes,avgComments,reelsMedianViews,reelsViewsToFollowers,lastPostAt,daysSinceLastPost,postsPerWeek,followerToFollowingRatio,followerTier,hasPublicEmail,contactEmail,isVerified,isBusinessAccount,isPrivate,businessCategoryName,externalUrl",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"usernames\": {{1.creators}},\n  \"includeLatestPosts\": false,\n  \"includeReels\": true,\n  \"includeStats\": true,\n  \"maxResults\": 50\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Read the profiles"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per profile"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Creator Vetting",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{3.username}}",
+     "1": "{{3.followersCount}}",
+     "2": "{{3.engagementRate}}",
+     "3": "{{3.reelsMedianViews}}",
+     "4": "{{3.reelsViewsToFollowers}}",
+     "5": "{{3.daysSinceLastPost}}",
+     "6": "{{3.followerToFollowingRatio}}",
+     "7": "{{3.contactEmail}}",
+     "8": "{{if(3.engagementRate >= 2.5; if(3.reelsViewsToFollowers >= 0.3; \"A\"; \"B\"); if(3.engagementRate >= 1; \"C\"; \"D\"))}}",
+     "9": "{{3.profileUrl}}",
+     "10": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Add the scorecard to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 3,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "- @{{3.username}}: {{3.followersCount}} followers, {{3.engagementRate}}% engagement, {{3.daysSinceLastPost}} days since a post"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Collect one list"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "module": "slack:CreateMessage",
+   "version": 4,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "channelWType": "list",
+    "channelType": "public",
+    "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+    "text": "Instagram creator vetting:\n{{5.text}}",
+    "mrkdwn": true,
+    "parse": false
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Post the list to Slack"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

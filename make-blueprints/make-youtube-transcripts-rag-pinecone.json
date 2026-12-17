@@ -1,0 +1,314 @@
+{
+ "name": "Index YouTube captions in Pinecone",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "channels",
+      "value": "[\"https://www.youtube.com/@freecodecamp\",\"https://www.youtube.com/@3blue1brown\"]"
+     },
+     {
+      "name": "maxVideos",
+      "value": "5"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.01"
+     },
+     {
+      "name": "chunkChars",
+      "value": "3000"
+     },
+     {
+      "name": "embeddingModel",
+      "value": "text-embedding-3-small"
+     },
+     {
+      "name": "pineconeHost",
+      "value": "REPLACE_WITH_PINECONE_INDEX_HOST"
+     },
+     {
+      "name": "namespace",
+      "value": "youtube"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/OWaOXhgz5ctv4lyHA/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=videoId,videoUrl,title,channelName,publishedAt,language,transcriptText",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"urls\": {{1.channels}},\n  \"maxVideos\": {{1.maxVideos}},\n  \"publishedAfter\": \"8 days\",\n  \"languages\": [\"en\"],\n  \"outputFormat\": \"text\",\n  \"includeEngagement\": true\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Get transcripts of the newest videos"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per video"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Ingest Log",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{3.videoId}}",
+     "1": "{{3.title}}",
+     "2": "{{3.channelName}}",
+     "3": "{{3.publishedAt}}",
+     "4": "{{ceil(length(3.transcriptText) / parseNumber(1.chunkChars))}}",
+     "5": "{{3.videoUrl}}",
+     "6": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Log the video in Google Sheets"
+    }
+   },
+   "filter": {
+    "name": "Has a transcript",
+    "conditions": [
+     [
+      {
+       "a": "{{3.transcriptText}}",
+       "o": "exist"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "module": "builtin:BasicRepeater",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "start": "0",
+    "repeats": "{{ceil(length(3.transcriptText) / parseNumber(1.chunkChars))}}",
+    "step": "1"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "One cycle per chunk"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "module": "json:TransformToJSON",
+   "version": 1,
+   "parameters": {
+    "space": ""
+   },
+   "mapper": {
+    "object": "{{substring(3.transcriptText; 5.i * parseNumber(1.chunkChars); (5.i + 1) * parseNumber(1.chunkChars))}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Chunk text as JSON"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.openai.com/v1/embeddings",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_OPENAI_API_KEY"
+     }
+    ],
+    "data": "{\n  \"model\": \"{{1.embeddingModel}}\",\n  \"input\": {{6.json}}\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1800,
+     "y": 0,
+     "name": "Embed the chunk with OpenAI"
+    }
+   }
+  },
+  {
+   "id": 8,
+   "module": "json:TransformToJSON",
+   "version": 1,
+   "parameters": {
+    "space": ""
+   },
+   "mapper": {
+    "object": "{{3.title}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 2100,
+     "y": 0,
+     "name": "Title as JSON"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://{{1.pineconeHost}}/vectors/upsert",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Api-Key",
+      "value": "REPLACE_WITH_YOUR_PINECONE_API_KEY"
+     }
+    ],
+    "data": "{\n  \"namespace\": \"{{1.namespace}}\",\n  \"vectors\": [{\n    \"id\": \"{{3.videoId}}-{{5.i}}\",\n    \"values\": [{{join(7.data.data[1].embedding; \",\")}}],\n    \"metadata\": { \"video_id\": \"{{3.videoId}}\", \"title\": {{8.json}}, \"url\": \"{{3.videoUrl}}\", \"chunk\": {{5.i}}, \"text\": {{6.json}} }\n  }]\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 2400,
+     "y": 0,
+     "name": "Upsert the vector to Pinecone"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

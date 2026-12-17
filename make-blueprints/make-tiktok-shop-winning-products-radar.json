@@ -1,0 +1,205 @@
+{
+ "name": "Log TikTok Shop rankings and send the top ten to Slack",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "category",
+      "value": "Home & Kitchen"
+     },
+     {
+      "name": "maxResults",
+      "value": "40"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.2"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/J3GwWpk0ACinieeCS/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=rank,winningScore,nameShort,price,amount,sold,estRevenue,rating,reviews,shopName,productUrl,image",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"mode\": \"category\",\n  \"category\": \"{{1.category}}\",\n  \"priceTier\": \"all\",\n  \"maxResults\": {{1.maxResults}}\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Get the best sellers"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per product"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Winning Products",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+     "1": "{{3.rank}}",
+     "2": "{{3.nameShort}}",
+     "3": "{{3.shopName}}",
+     "4": "{{3.price}}",
+     "5": "{{3.winningScore}}",
+     "6": "{{3.sold}}",
+     "7": "{{3.estRevenue}}",
+     "8": "{{3.rating}}",
+     "9": "{{3.reviews}}",
+     "10": "{{3.productUrl}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Add the product to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 3,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "#{{3.rank}} {{3.nameShort}} ({{3.price}}, {{3.sold}} sold) {{3.productUrl}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Collect the top ten"
+    }
+   },
+   "filter": {
+    "name": "Top ten",
+    "conditions": [
+     [
+      {
+       "a": "{{11 - 3.rank}}",
+       "b": "0",
+       "o": "number:greater"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": 6,
+   "module": "slack:CreateMessage",
+   "version": 4,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "channelWType": "list",
+    "channelType": "public",
+    "channel": "REPLACE_WITH_YOUR_SLACK_CHANNEL_ID",
+    "text": "TikTok Shop {{1.category}} best sellers this week:\n{{5.text}}",
+    "mrkdwn": true,
+    "parse": false
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Post the top ten to Slack"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

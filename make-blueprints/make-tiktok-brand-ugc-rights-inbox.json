@@ -1,0 +1,197 @@
+{
+ "name": "Track TikTok brand mentions in Google Sheets",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "keywords",
+      "value": "[\"glossier\"]"
+     },
+     {
+      "name": "hashtags",
+      "value": "[\"glossier\"]"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.03"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/1SpIR6vF0cL8oUfaU/run-sync-get-dataset-items?timeout=280&memory=512&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=id,url,author,nickname,followers,verified,desc,createdAt,plays,likes,comments,shares,bookmarks,isAd,isSponsored,keyword,cover",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"keywords\": {{1.keywords}},\n  \"hashtags\": {{1.hashtags}},\n  \"datePosted\": \"thisWeek\",\n  \"postedAfter\": \"1 day\",\n  \"minPlays\": 1000,\n  \"sortOrder\": \"mostRecent\",\n  \"exactHashtagOnly\": true,\n  \"maxVideosPerKeyword\": 50,\n  \"maxVideosTotal\": 80\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Search new videos about you"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per video"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "UGC Inbox",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{3.id}}",
+     "1": "{{3.author}}",
+     "2": "{{3.followers}}",
+     "3": "{{3.plays}}",
+     "4": "{{3.shares}}",
+     "5": "{{3.bookmarks}}",
+     "6": "{{3.isAd}}",
+     "7": "{{3.isSponsored}}",
+     "8": "{{substring(3.desc; 0; 300)}}",
+     "9": "{{3.createdAt}}",
+     "10": "To request",
+     "11": "{{3.url}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Add the video to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 3,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "<li><a href=\"{{3.url}}\">@{{3.author}}</a>: {{3.plays}} plays, {{3.shares}} shares</li>"
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Collect one list"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "module": "email:ActionSendEmail",
+   "version": 7,
+   "parameters": {
+    "account": null
+   },
+   "mapper": {
+    "to": [
+     "REPLACE_WITH_REPORT_EMAIL"
+    ],
+    "subject": "New TikTok videos about you",
+    "contentType": "html",
+    "html": "<ul>{{5.text}}</ul>",
+    "attachments": [],
+    "cc": [],
+    "bcc": []
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Email the list"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}

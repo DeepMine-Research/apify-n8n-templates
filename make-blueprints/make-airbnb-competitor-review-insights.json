@@ -1,0 +1,217 @@
+{
+ "name": "Email a weekly summary of Airbnb guest reviews",
+ "flow": [
+  {
+   "id": 1,
+   "module": "util:SetVariables",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "scope": "roundtrip",
+    "variables": [
+     {
+      "name": "listings",
+      "value": "[{\"url\":\"https://www.airbnb.com/rooms/1142938\"},{\"url\":\"https://www.airbnb.com/rooms/7743405\"}]"
+     },
+     {
+      "name": "maxChargeUsd",
+      "value": "0.2"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Settings"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "http:ActionSendData",
+   "version": 3,
+   "parameters": {
+    "handleErrors": true,
+    "useNewZLibDeCompress": true
+   },
+   "mapper": {
+    "serializeUrl": false,
+    "qs": [],
+    "bodyType": "raw",
+    "parseResponse": true,
+    "authUser": "",
+    "authPass": "",
+    "timeout": "300",
+    "shareCookies": false,
+    "ca": "",
+    "rejectUnauthorized": true,
+    "followRedirect": true,
+    "useQuerystring": false,
+    "gzip": true,
+    "useMtls": false,
+    "contentType": "application/json",
+    "followAllRedirects": false,
+    "url": "https://api.apify.com/v2/acts/QQMSqIzLJWP8T4pgr/run-sync-get-dataset-items?timeout=280&memory=256&maxTotalChargeUsd={{1.maxChargeUsd}}&format=json&clean=true&fields=id,listingId,listingUrl,rating,text,localizedText,language,createdAt,reviewerLocation,hostResponse",
+    "method": "post",
+    "headers": [
+     {
+      "name": "Authorization",
+      "value": "Bearer REPLACE_WITH_YOUR_APIFY_API_TOKEN"
+     }
+    ],
+    "data": "{\n  \"startUrls\": {{1.listings}},\n  \"maxReviewsPerListing\": 40,\n  \"sortBy\": \"most-recent\",\n  \"reviewsFrom\": \"7 days\"\n}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0,
+     "name": "Read the new reviews"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "module": "builtin:BasicFeeder",
+   "version": 1,
+   "parameters": {},
+   "mapper": {
+    "array": "{{2.data}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0,
+     "name": "One bundle per review"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "module": "util:TextAggregator",
+   "version": 1,
+   "parameters": {
+    "feeder": 3,
+    "rowSeparator": "\n"
+   },
+   "mapper": {
+    "value": "{{3.listingUrl}} | {{3.rating}} stars | {{substring(ifempty(3.localizedText; 3.text); 0; 500)}}"
+   },
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0,
+     "name": "Collect the reviews"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "module": "openai-gpt-3:CreateCompletion",
+   "version": 1,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "select": "chat",
+    "model": "gpt-4.1-mini",
+    "max_tokens": "1200",
+    "temperature": "0.3",
+    "n_completions": "1",
+    "response_format": "text",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You analyse guest reviews of short-term rentals near ours. For each listing link, write what guests loved, what they complained about and the amenities they mention. End with three things our listing should do or say because of these reviews."
+     },
+     {
+      "role": "user",
+      "content": "Reviews (listing | stars | text):\n{{substring(4.text; 0; 20000)}}"
+     }
+    ]
+   },
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0,
+     "name": "Analyse the reviews with OpenAI"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "module": "google-sheets:addRow",
+   "version": 2,
+   "parameters": {
+    "__IMTCONN__": null
+   },
+   "mapper": {
+    "from": "drive",
+    "mode": "select",
+    "spreadsheetId": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+    "sheetId": "Review Insights",
+    "includesHeaders": true,
+    "insertDataOption": "INSERT_ROWS",
+    "valueInputOption": "USER_ENTERED",
+    "insertUnformatted": false,
+    "values": {
+     "0": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+     "1": "{{length(2.data)}}",
+     "2": "{{ifempty(5.result; 5.choices[1].message.content)}}"
+    }
+   },
+   "metadata": {
+    "designer": {
+     "x": 1500,
+     "y": 0,
+     "name": "Add the insights to Google Sheets"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "module": "email:ActionSendEmail",
+   "version": 7,
+   "parameters": {
+    "account": null
+   },
+   "mapper": {
+    "to": [
+     "REPLACE_WITH_REPORT_EMAIL"
+    ],
+    "subject": "Guest review insights this week",
+    "contentType": "html",
+    "html": "<pre>{{ifempty(5.result; 5.choices[1].message.content)}}</pre>",
+    "attachments": [],
+    "cc": [],
+    "bcc": []
+   },
+   "metadata": {
+    "designer": {
+     "x": 1800,
+     "y": 0,
+     "name": "Email the insights"
+    }
+   }
+  }
+ ],
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "autoCommitTriggerLast": true,
+   "sequential": false,
+   "slots": null,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false,
+   "freshVariables": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}
